@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.3 - 2026-12-27
+
+### Fixed
+- Stopping `ytvc check` while it copied a scene left a cut-off video in `Pack Media` that later runs kept.
+
 ## 0.13.2 - 2026-12-27
 
 ### Fixed
