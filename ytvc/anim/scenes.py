@@ -3,6 +3,7 @@ reveals[i] is when part i (see spec.parts) appears, timed to the voice."""
 import math
 import random
 
+from . import bold, cast
 from . import draw as d
 from .icons import icon
 from .maps import draw_map
@@ -14,8 +15,18 @@ def bg_kind(spec):
     return spec.get("bg", DEFAULT_BG.get(spec["type"], "plain"))
 
 
+def is_bold(spec):
+    return spec.get("_style") == "bold"
+
+
 def _frame(c, t, spec):
+    """Background and heading; returns the kind of background, "night" meaning white text goes on it."""
     kind = bg_kind(spec)
+    if is_bold(spec):
+        if not spec.get("_no_bg"):
+            bold.background(c, t, kind)
+        d.heading(c, t, spec.get("title", ""), start=0.1)
+        return "night"
     if not spec.get("_no_bg"):                 # portrait Shorts paint their own, taller background
         d.background(c, t, kind)
     d.heading(c, t, spec.get("title", ""), start=0.1)
@@ -228,7 +239,11 @@ def person(c, t, dur, spec, reveals):
     say, ic = spec.get("say", ""), spec.get("icon")
     at = reveals[0] if reveals else 0.4
     wave = d.smooth(d.win(t, 0.2, 0.4)) * (1 - d.smooth(d.win(t, 1.6, 0.4))) if mood == "happy" else 0.0
-    d.person(c, 560, 1010, 1.35, t, mood, d.BLUE, raise_arm=wave * (0.85 + 0.15 * math.sin(t * 9)), look=0.6)
+    if is_bold(spec):
+        talking = bool(say) and at <= t < at + 0.4 + 0.06 * len(say)
+        cast.character(c, 520, 1010, 1.45, spec.get("who", "man"), t, "talk" if talking else "stand", mood, talking=talking)
+    else:
+        d.person(c, 560, 1010, 1.35, t, mood, d.BLUE, raise_arm=wave * (0.85 + 0.15 * math.sin(t * 9)), look=0.6)
     if not say and not ic:
         return
     k = d.pop(d.win(t, at, 0.4)) if t >= at else 0.0
@@ -337,6 +352,9 @@ def place(c, t, dur, spec, reveals):
     d.fill(c, d.NAVY, 0.12)
     k = d.pop(d.win(t, 0.1, 0.6))
     icon(c, spec["icon"], d.W / 2, 1000 - 300 * k, 600, k)
+    if is_bold(spec):
+        bold.walkers(c, t)
+        return
     for i, (shirt, speed, scale_) in enumerate(((d.GREEN, 150, 0.42), (d.ORANGE, -110, 0.38), (d.PURPLE, 90, 0.36))):
         span = d.W + 400
         x = ((i * 700 + t * speed) % span) - 200
@@ -348,5 +366,14 @@ def place(c, t, dur, spec, reveals):
         c.restore()
 
 
+# ------------------------------------------------------------------ story (bold style only)
+def story(c, t, dur, spec, reveals):
+    if not spec.get("_no_bg"):
+        bold.backdrop(c, t, spec)
+    bold.people(c, t, dur, spec, reveals)
+    d.heading(c, t, spec.get("title", ""), start=0.1)
+
+
 SCENES = {"title": title, "icons": icons, "flow": flow, "compare": compare, "bars": bars, "counter": counter,
-          "person": person, "pie": pie, "timeline": timeline, "place": place, "map": draw_map}
+          "person": person, "pie": pie, "timeline": timeline, "place": place, "map": draw_map,
+          "story": story}
