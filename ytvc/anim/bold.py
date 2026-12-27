@@ -32,6 +32,17 @@ TIMES = {
                   haze="#5f74d8", wall=("#41417f", "#313068", "#5a5aa0"), lit="#ffd15c", edge="#03051a", star=1),
 }
 TIMES["aurora"] = dict(TIMES["night"], aurora=("#3dffa8", "#ff4f7a", "#5affc4"))
+TIMES["dark"] = dict(TIMES["night"], sunless=True, sky=("#02030f", "#050820", "#0a1034", "#141c4e"), glow="#5f74d8", edge="#010208")
+TIMES["frozen"] = dict(TIMES["dark"], snow=True, sky=("#02040f", "#061028", "#0d1c44", "#1c3264"), cloud="#8fa3d6",
+                       far=("#3a4585", "#323c78", "#2b346b"), mid=("#5a6cae", "#4c5c9c", "#404e8a"),
+                       near=("#8fa6d8", "#7a90c6", "#667bb2"), tree=("#5a74a8", "#9fb6e0", "#e6efff"),
+                       path=("#dfe9ff", "#b9c8ee", "#9db0de", "#7f93c8"), front=("#2a3768", "#44548c", "#8fa3d6"),
+                       wall=("#3a4a80", "#2a3768", "#5468a4"))
+TIMES["dim"] = dict(TIMES["day"], sky=("#4a4550", "#6d625f", "#8f7f70", "#ab957a"), orb="#dccba0", orb_dark="#cdb98c", glow="#c9b48c",
+                    cloud="#5f5650", far=("#7f7468", "#736a60", "#676058"), mid=("#665f52", "#5a5448", "#4f4a40"),
+                    near=("#5c5a42", "#504f3a", "#454432"), tree=("#3c4232", "#4d5540", "#6b7355"),
+                    path=("#93805f", "#826f52", "#6f5e47", "#5b4d3c"), front=("#2f3328", "#3c4232", "#4d5540"),
+                    haze="#ab957a", wall=("#a08a72", "#867361", "#bba388"), lit="#ffd98a", edge="#1f1a18")
 KIND_TIME = {"sky": ("countryside", "day"), "city": ("street", "sunset"), "night": ("countryside", "night")}
 
 
@@ -77,6 +88,17 @@ def _sky(c, t, look, cam=0.0, orb=(1400, 270, 110)):
             x, y, r = (rnd.uniform(0, d.W) - cam * .02) % d.W, rnd.uniform(0, 520), rnd.uniform(1, 3.2)
             d.circle(c, x, y, r)
             fill(c, "#fff1dc", max(0, (1 - y / 560) * look["star"] * (.65 + .35 * math.sin(t * 2.4 + i))))
+    if look.get("sunless"):                                                 # thousands of stars and the Milky Way
+        rnd = random.Random(11)
+        for i in range(5):
+            x = 300 + i * 330
+            _glow(c, x, 470 - i * 95, 330, "#7f8fe0", .16)
+        for i in range(700):
+            band = i % 2
+            x = rnd.uniform(0, d.W)
+            y = 560 - x * .29 + rnd.gauss(0, 75) if band else rnd.uniform(0, 700)
+            d.circle(c, x, y, rnd.uniform(1, 3.4))
+            fill(c, ("#ffffff", "#cfdcff", "#ffe9c4")[i % 3], (.72 + .28 * math.sin(t * rnd.uniform(1, 3) + i)) * (.85 if band else 1))
     for i, col in enumerate(look.get("aurora", ())):                        # curtains of light, waving slowly
         for x in range(-20, d.W + 40, 26):
             foot = 330 + i * 95 + 60 * math.sin(x / 260 + t * .5 + i * 2) + 24 * math.sin(x / 90 - t * .8 + i)
@@ -85,6 +107,8 @@ def _sky(c, t, look, cam=0.0, orb=(1400, 270, 110)):
             _linear(c, foot - tall, foot, (0, col, 0), (.8, col, a), (1, col, 0))
             c.rectangle(x, foot - tall, 27, tall)
             c.fill()
+    if look.get("sunless"):
+        return
     x, y, r = orb[0] - cam * .03, orb[1], orb[2]
     _glow(c, x, y, r * 3.7, look["glow"], .55)
     d.circle(c, x, y, r)
@@ -180,7 +204,15 @@ def _path(c, look, cam, y=905, pebbles=True):
 
 
 def _sparks(c, t, cam, look):
-    """Fireflies at night, dust in the light by day."""
+    """Fireflies at night, dust in the light by day, thin dry snow in the frozen world."""
+    if look.get("snow"):
+        for i in range(90):
+            rnd = random.Random(i + 90)
+            x = (rnd.uniform(0, d.W) - cam * rnd.uniform(.5, 1.2) + 40 * math.sin(t * .6 + i)) % d.W
+            d.circle(c, x, (rnd.uniform(0, d.H) + t * rnd.uniform(45, 95)) % d.H, rnd.uniform(1.5, 5))
+            fill(c, "#ffffff", rnd.uniform(.35, .9))
+    if look.get("sunless"):                                                 # nothing flies in the dark
+        return
     for i in range(22):
         rnd = random.Random(i + 50)
         x = (rnd.uniform(0, d.W) - cam * rnd.uniform(.5, 1.2) + 20 * math.sin(t + i)) % d.W
@@ -204,6 +236,7 @@ def _window_light(c, x, y, w, h, look, on=True):
     c.rectangle(x - 6, y - 6, w + 12, h + 12)
     fill(c, look["edge"], .75)
     c.rectangle(x, y, w, h)
+    on = on and not look.get("out")
     fill(c, look["lit"] if on else d_mix(look["wall"][1], look["edge"], .45))
     if on:
         c.rectangle(x, y, w, h * .3)
@@ -245,6 +278,14 @@ def _view(c, t, look, x, y, w, h):
     for tx in (560, 1120, 1330):
         _pine(c, tx, crest(tx) + 20, .9, look["tree"], t)
     c.restore()
+    if look.get("snow"):                                                    # frost grows in from the corners
+        for cx, cy, sx, sy in ((x, y, 1, 1), (x + w, y, -1, 1), (x, y + h, 1, -1), (x + w, y + h, -1, -1)):
+            for k, a in ((.62, .28), (.42, .4), (.24, .6)):
+                c.move_to(cx, cy)
+                c.line_to(cx + sx * w * k, cy)
+                c.curve_to(cx + sx * w * k * .4, cy + sy * h * k * .12, cx + sx * w * k * .12, cy + sy * h * k * .4, cx, cy + sy * h * k)
+                c.close_path()
+                fill(c, "#e6f4ff", a)
     for bx, by, bw, bh in ((x + w / 2 - 6, y, 12, h), (x, y + h / 2 - 6, w, 12)):
         c.rectangle(bx, by, bw, bh)
         fill(c, "#fff0d8")
@@ -308,6 +349,10 @@ def street(c, t, look, cam):
         _box(c, x, 900 - h, 400, h, tones, .22)
         c.rectangle(x - 12, 900 - h - 22, 424, 34)
         fill(c, d_mix(tones[1], "#000000", .2))
+        if look.get("snow"):
+            blob(c, [(x - 16, 900 - h - 14), (x - 10, 900 - h - 54), (x + 120, 900 - h - 44), (x + 260, 900 - h - 62), (x + 412, 900 - h - 46),
+                     (x + 418, 900 - h - 12), (x + 200, 900 - h - 16)])
+            fill(c, "#f2f7ff")
         for j in range(3):
             _window_light(c, x + 42 + j * 118, 900 - h + 62, 70, 92, look, rnd.random() < .7)
         for j in range(8):                                                 # striped awning over the shop window
@@ -333,10 +378,17 @@ def street(c, t, look, cam):
         limb(c, [(x, 520), (x + 60, 500)], 10, look["edge"])
         d.rrect(c, x + 34, 496, 64, 26, 10)
         fill(c, look["edge"])
-        if look["star"]:
+        if look["star"] and not look.get("out"):
             _glow(c, x + 66, 530, 210, "#ffd98a", .5)
         d.rrect(c, x + 42, 518, 48, 14, 7)
-        fill(c, "#fff3b8")
+        fill(c, "#5a5f86" if look.get("out") else "#fff3b8")
+
+
+def _candlelight(c, t):
+    """A room in a power cut: dark in the corners, with a warm, flickering light in the middle."""
+    c.rectangle(0, 0, d.W, d.H)
+    fill(c, "#060a24", .42)
+    _glow(c, 960, 800, 760, "#ff9d4a", .42 + .04 * math.sin(t * 7) * math.sin(t * 2.3))
 
 
 def home(c, t, look, cam):
@@ -378,12 +430,16 @@ def home(c, t, look, cam):
     d.circle(c, 0, 0, 62)
     c.restore()
     fill(c, "#4a2a45")
-    _glow(c, 1650, 450, 430, "#ffd98a", .30 + .35 * look["star"])
+    out = look.get("out")
+    if not out:
+        _glow(c, 1650, 450, 430, "#ffd98a", .30 + .35 * look["star"])
     d.poly(c, [(1590, 380), (1710, 380), (1750, 500), (1550, 500)])
-    fill(c, "#ffe9a8")
+    fill(c, "#6f6a92" if out else "#ffe9a8")
     d.poly(c, [(1680, 380), (1710, 380), (1750, 500), (1700, 500)])
-    fill(c, "#ffc75f")
+    fill(c, "#575279" if out else "#ffc75f")
     _plant(c, 110, 900, 1.25, t)
+    if out:
+        _candlelight(c, t)
 
 
 def shop(c, t, look, cam):
@@ -470,15 +526,18 @@ def ocean(c, t, look, cam):
     _sky(c, t, look, cam, orb=(985, 300, 120))
     sea = {0: ("#2f9fc9", "#2585b8", "#1c6ca3", "#155688"), .7: ("#c4508f", "#7a3a9a", "#4a2c8f", "#2f2378"),
            1: ("#24458f", "#1c377a", "#152a65", "#0f1f52")}[look["star"]]
+    if look.get("snow"):                                                    # the sea is ice
+        sea = ("#c9dafc", "#b4c8f2", "#9db3e4", "#869dd4")
+    still = .12 if look.get("snow") else 1
     for i, col in enumerate(sea):
         y = 560 + i * 80
         c.move_to(-10, d.H)
         for x in range(-10, d.W + 20, 12):
-            c.line_to(x, y + (5 + 3 * i) * math.sin((x + cam * (.2 + .15 * i)) / (70 + 22 * i) + t * (1.1 + .25 * i) + i * 2))
+            c.line_to(x, y + (5 + 3 * i) * math.sin((x + cam * (.2 + .15 * i)) / (70 + 22 * i) + t * still * (1.1 + .25 * i) + i * 2))
         c.line_to(d.W + 10, d.H)
         c.close_path()
         fill(c, col)
-    for i in range(16):                                                     # light on the water
+    for i in range(0 if look.get("sunless") else 16):                       # light on the water
         rnd = random.Random(i)
         w = rnd.uniform(40, 150)
         d.rrect(c, 945 + rnd.uniform(-90, 90) - w / 2 + 10 * math.sin(t * 2 + i), 585 + i * 17, w, 7, 3)
@@ -509,13 +568,29 @@ def seabed(c, t, look, cam):
             1: ("#14306a", "#0d2050", "#081338")}[look["star"]]
     _linear(c, 0, d.H, (0, deep[0], 1), (.5, deep[1], 1), (1, deep[2], 1))
     c.paint()
-    for i in range(5):                                                      # rays from the surface
+    if look.get("sunless"):
+        c.rectangle(0, 0, d.W, d.H)
+        fill(c, "#01030f", .85)
+    for i in range(0 if look.get("sunless") else 5):                        # rays from the surface
         x = 160 + i * 380 + 50 * math.sin(t * .4 + i)
         d.poly(c, [(x, -10), (x + 110, -10), (x - 130, 900), (x - 380, 900)])
         fill(c, "#bff0ff", .05 + .02 * math.sin(t * .8 + i))
     _ridge(c, 760, 4, cam * .2, 50, tuple(d_mix(deep[1], v, .3) for v in ("#5a7fd0", "#4a5fb0", "#3a4a90")), 40)
     _ridge(c, 890, 6, cam, 12, tuple(d_mix(v, deep[2], .25 + .3 * look["star"])
                                      for v in ("#e0a86a", "#c98a5a", "#a86c52", "#84504a")), 46)
+    if look.get("sunless"):                                                 # a garden of tube worms around hot springs
+        from .things import worms                                           # things.py draws with this module's helpers
+        for q, x in _repeat(cam, 560):
+            c.save()
+            c.translate(x + 280, 800 + 40 * (q % 2))
+            c.scale(1.05 - .3 * (q % 2), 1.05 - .3 * (q % 2))
+            worms(c, t + q)
+            c.restore()
+        for i in range(18):
+            rnd = random.Random(i + 80)
+            d.circle(c, rnd.uniform(0, d.W), (rnd.uniform(0, d.H) - t * rnd.uniform(30, 70)) % d.H, rnd.uniform(3, 9))
+            d.stroke(c, rgb("#bff0ff"), 2.5, .35)
+        return
     corals = (("#ff6f61", "#ffa07a"), ("#e0608a", "#ff9fc0"), ("#ffb03a", "#ffd77a"))
     for k, x in _repeat(cam, 310):
         rnd = random.Random(k * 5 + 1)
@@ -537,7 +612,7 @@ def seabed(c, t, look, cam):
         _glow(c, x, y, 70, "#7ff5ff", .8)
         d.circle(c, x, y, 9)
         fill(c, "#ffffff")
-    for i in range(9):                                                      # fish
+    for i in range(9):                       # fish
         rnd = random.Random(i + 20)
         way = 1 if i % 2 else -1
         x = (rnd.uniform(0, d.W + 400) + way * t * rnd.uniform(40, 95) - cam * .4) % (d.W + 400) - 200
@@ -636,11 +711,15 @@ def bedroom(c, t, look, cam):
     d.circle(c, 1745, 812, 9)
     fill(c, "#ffd27a")
     limb(c, [(1745, 740), (1745, 660)], 12, "#fff0d8")
-    _glow(c, 1745, 620, 380, "#ffd98a", .24 + .34 * look["star"])
+    out = look.get("out")
+    if not out:
+        _glow(c, 1745, 620, 380, "#ffd98a", .24 + .34 * look["star"])
     d.poly(c, [(1705, 560), (1785, 560), (1815, 668), (1675, 668)])
-    fill(c, "#ffe9a8")
+    fill(c, "#6f6a92" if out else "#ffe9a8")
     d.poly(c, [(1765, 560), (1785, 560), (1815, 668), (1782, 668)])
-    fill(c, "#ffc75f")
+    fill(c, "#575279" if out else "#ffc75f")
+    if out:
+        _candlelight(c, t)
 
 
 def lab(c, t, look, cam):
@@ -885,8 +964,137 @@ def mind(c, t, look, cam):
     _ridge(c, 850, 8, cam, 16, ("#8a2f8c", "#6a2580", "#4a1c6c", "#2f1456"), 48)
 
 
+def _dome(c, x, y, r, tones, gold="#ffd27a"):
+    base, dark, lit = tones
+    c.move_to(x - r, y)
+    c.arc(x, y, r, math.pi, 2 * math.pi)
+    c.close_path()
+    c.save()
+    c.clip()
+    c.rectangle(x - r, y - r, 2 * r, r)
+    fill(c, base)
+    c.rectangle(x + r * .35, y - r, r, r)
+    fill(c, dark)
+    c.rectangle(x - r, y - r, r * .4, r)
+    fill(c, lit)
+    c.restore()
+    limb(c, [(x, y - r), (x, y - r - r * .28)], max(4, r * .05), gold)
+    d.circle(c, x, y - r - r * .3, max(5, r * .06))
+    fill(c, gold)
+
+
+def oldcity(c, t, look, cam):
+    """A great old city of domes behind its walls, as Constantinople may have looked."""
+    _sky(c, t, look, cam)
+    _ridge(c, 640, 3, cam * .08, 30, look["far"], 40)
+    shade = .55 * look["star"] + (.35 if look["orb"] == TIMES["dim"]["orb"] else 0)
+    def tone(*cols):
+        return tuple(d_mix(v, look["sky"][1], shade) for v in cols)
+    roof, stone, wall = tone("#5fa8a0", "#3f7f86", "#9fd6c4"), tone("#e0a878", "#b87a5c", "#ffd0a0"), tone("#c98a62", "#9c6450", "#eab080")
+    for k, x in _repeat(cam, 210, .3):                                      # houses on the hill
+        rnd = random.Random(k * 7 + 1)
+        h = rnd.uniform(110, 230)
+        _box(c, x, 790 - h, 170, h + 90, stone, .3)
+        d.poly(c, [(x - 12, 790 - h), (x + 85, 730 - h), (x + 182, 790 - h)])
+        fill(c, d_mix(wall[1], "#b23a48", .4))
+        for j in range(2):
+            c.rectangle(x + 40 + j * 62, 830 - h, 24, 40)
+            fill(c, look["lit"] if rnd.random() < .5 and look["star"] else d_mix(stone[1], "#000000", .35))
+    x = 960 - (cam - 4000) * .3                                             # the great church
+    _box(c, x - 330, 560, 660, 330, stone, .3)
+    for q in (-1, 1):
+        _box(c, x + q * 290 - 60, 500, 120, 390, wall, .3)
+        _dome(c, x + q * 290, 500, 66, roof)
+    for q in (-1, 1):
+        _dome(c, x + q * 165, 565, 105, roof)
+    _box(c, x - 165, 450, 330, 120, stone, .3)
+    _dome(c, x, 455, 172, roof)
+    for j in range(7):
+        c.new_sub_path()
+        c.arc(x - 132 + j * 44, 495, 11, math.pi, 2 * math.pi)
+        c.rectangle(x - 143 + j * 44, 495, 22, 34)
+        fill(c, look["lit"] if look["star"] else d_mix(stone[1], "#000000", .4))
+    c.rectangle(0, 770, d.W, 130)                                           # the city wall
+    fill(c, wall[0])
+    c.rectangle(0, 770, d.W, 12)
+    fill(c, wall[2])
+    for k, x in _repeat(cam, 90):
+        c.rectangle(x, 738, 52, 36)
+        fill(c, wall[0])
+        c.rectangle(x + 38, 738, 14, 36)
+        fill(c, wall[1])
+    for k, x in _repeat(cam, 700):
+        _box(c, x + 90, 660, 170, 240, wall, .32)
+        for j in range(3):
+            c.rectangle(x + 90 + j * 64, 634, 42, 28)
+            fill(c, wall[0])
+    _path(c, look, cam)
+
+
+def valley(c, t, look, cam):
+    """A town at the bottom of a deep valley in Norway: mirrors on the mountain throw the Sun into its square."""
+    s = look["sky"]
+    _sky(c, t, look, cam, orb=(330, 130, 70))
+    shine = not look["star"] and look["orb"] != TIMES["dim"]["orb"]
+    rock = tuple(d_mix(v, s[0], .35 + .35 * look["star"]) for v in ("#4a5f9c", "#35457c", "#6f86c4"))
+    for pts, lit in (([(-40, 330), (260, 190), (520, 420), (760, 760), (760, 900), (-40, 900)], False),
+                     ([(1960, 60), (1650, 130), (1380, 330), (1130, 700), (1100, 900), (1960, 900)], True)):
+        d.poly(c, pts)
+        c.save()
+        c.clip()
+        c.rectangle(-40, 0, 2000, 900)
+        fill(c, rock[1] if not lit else rock[0])
+        for i in range(9):                                                  # snow and rock bands
+            rnd = random.Random(i + 40 * lit)
+            y = 170 + i * 82
+            d.poly(c, [(-40, y), (400, y + rnd.uniform(-30, 30)), (900, y + 20), (1400, y + rnd.uniform(-30, 30)), (1960, y - 20),
+                       (1960, y + 26), (1000, y + 50), (-40, y + 24)])
+            fill(c, "#e6efff", .10 if not lit else .16)
+        if lit and shine:                                                   # only the top still gets the Sun
+            _linear(c, 0, 480, (0, "#ffd98a", .75), (.6, "#ffb066", .35), (1, "#ffb066", 0))
+            c.paint()
+        c.restore()
+    mirrors = [(1395 + i * 92, 352 - i * 44) for i in range(3)] if shine else []       # none before 2013: other times show the old valley
+    if shine:                                                               # the light, down to the square
+        for i, (x, y) in enumerate(mirrors):
+            d.poly(c, [(x - 34, y), (x + 34, y), (1330, 905), (600, 905)])
+            _linear(c, 200, 905, (0, "#fff3b0", .5), (1, "#ffe27a", .16 + .03 * math.sin(t * 2 + i)))
+            c.fill()
+    for i, (x, y) in enumerate(mirrors):
+        limb(c, [(x, y + 8), (x + 4, y + 84)], 10, "#3a3560")
+        c.save()
+        c.translate(x, y)
+        c.rotate(-.30 + .02 * math.sin(t * .6))
+        c.rectangle(-40, -34, 80, 62)
+        fill(c, "#fff6c8")
+        c.rectangle(-40, -34, 80, 62)
+        d.stroke(c, rgb("#3a3560"), 7)
+        c.restore()
+        _glow(c, x, y, 150, "#fff3b0", .7)
+    fronts = ("#b23a48", "#d47a2c", "#2f6f8a", "#7a4fb0", "#c9553f", "#2f8f7a")
+    for k in range(8):                                                      # wooden houses
+        x, h = -60 + k * 262, 170 + 46 * (k * 7 % 3)
+        col = d_mix(fronts[k % 6], s[0], .22 + .3 * look["star"])
+        _box(c, x, 890 - h, 216, h, (col, d_mix(col, "#000000", .25), d_mix(col, "#ffffff", .2)), .3)
+        d.poly(c, [(x - 18, 894 - h), (x + 108, 806 - h), (x + 234, 894 - h)])
+        fill(c, "#eef4ff")
+        for j in range(2):
+            _window_light(c, x + 36 + j * 86, 920 - h, 50, 58, look, (k + j) % 3 > 0)
+    c.rectangle(0, 888, d.W, 200)
+    fill(c, d_mix("#c9d8f7", s[0], .25 + .3 * look["star"]))
+    if shine:
+        for r, a in ((1, .35), (.82, .5)):                                  # the square of Sun
+            c.save()
+            c.translate(965, 950)
+            c.scale(1, .17)
+            d.circle(c, 0, 0, 470 * r)
+            c.restore()
+            fill(c, "#ffe27a", a)
+
+
 PLACES = {"home": home, "street": street, "shop": shop, "office": office, "countryside": countryside, "ocean": ocean,
-          "seabed": seabed, "space": space, "bedroom": bedroom, "lab": lab, "studio": studio, "ice": ice, "mind": mind}
+          "seabed": seabed, "space": space, "bedroom": bedroom, "lab": lab, "studio": studio, "ice": ice, "mind": mind,
+          "oldcity": oldcity, "valley": valley}
 FOOT = {**dict.fromkeys(INDOORS, "#4a2838"), "mind": "#2f1456"}         # below the frame in a Short; others: the look
 
 
@@ -944,6 +1152,12 @@ def _facing_left(member, i, n):
     return member.get("face", "left" if n > 1 and i == n - 1 else "right") == "left"
 
 
+def _look(spec):
+    """The colours of a "story" scene; "lights": false puts its lamps and windows out."""
+    look = TIMES[spec.get("time", "sunset")]
+    return look if spec.get("lights", True) else dict(look, out=True, lit="#1a2148")
+
+
 def camera(spec, t):
     """How far the camera has moved: it follows the cast when they all walk through an outdoor place."""
     people = spec.get("cast", [])
@@ -968,13 +1182,13 @@ def frame_view(c, spec):
 
 def backdrop(c, t, spec):
     """Paints the place of a "story" scene."""
-    look, cam = TIMES[spec.get("time", "sunset")], camera(spec, t)
+    look, cam = _look(spec), camera(spec, t)
     PLACES[spec["place"]](c, t, look, 4000 + (cam if cam is not None else t * 10 * (spec["place"] not in INDOORS)))
 
 
 def people(c, t, dur, spec, reveals):
     """The cast of a "story" scene, their speech bubbles and what stands in front of them."""
-    crew, look, cam = spec.get("cast", []), TIMES[spec.get("time", "sunset")], camera(spec, t)
+    crew, look, cam = spec.get("cast", []), _look(spec), camera(spec, t)
     times = iter(reveals)
     bubbles = []
     arrive = min(2.4, dur * .45)
