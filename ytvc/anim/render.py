@@ -13,9 +13,9 @@ from ..pack import PACK, scene_files
 from ..timeline import _matches, frames, layout
 from . import spec as spec_mod
 from . import draw as d
-from . import maps
+from . import bold, maps
 from .draw import FPS, H, W
-from .scenes import SCENES, bg_kind
+from .scenes import SCENES, bg_kind, is_bold
 
 TAIL = 0.4            # extra seconds so a clip never ends before its slot on the timeline
 FIRST, SPREAD = 0.3, 0.55   # parts without "at": the first appears at 0.3 s, the rest spread over 55% of the scene
@@ -106,20 +106,26 @@ def draw_frame(job):
     return bytes(surf.get_data())
 
 
-def portrait_background(c, t, kind):
+def portrait_background(c, t, spec):
     """
     Paints a scene background over the whole 1080x1920 frame.
 
     The background is drawn larger and moved so its horizon meets the horizon of the scene drawn in the middle
     (people stand on the same hills); below its bottom edge the ground colour carries on to the frame's foot.
     """
-    k = BG_SCALE
-    ground, col = GROUND.get(kind, (None, None))
+    k, kind = BG_SCALE, bg_kind(spec)
+    painted = is_bold(spec) and spec["type"] != "map"
+    ground, col = bold.ground(dict(spec, _kind=kind)) if painted else GROUND.get(kind, (None, None))
     by = P_TOP + (P_SCALE - k) * ground if ground else (PH - H * k) / 2
     c.save()
     c.translate((PW - W * k) / 2, by)
     c.scale(k, k)
-    d.background(c, t, kind)
+    if painted and spec["type"] == "story":
+        bold.backdrop(c, t, spec)
+    elif painted:
+        bold.background(c, t, kind)
+    else:
+        d.background(c, t, kind)
     c.restore()
     if col:
         bottom = by + H * k
@@ -132,7 +138,7 @@ def draw_portrait_frame(job):
     spec, dur, rev, t = job
     surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, PW, PH)
     c = cairo.Context(surf)
-    portrait_background(c, t, bg_kind(spec))
+    portrait_background(c, t, spec)
     z = 1 + 0.025 * t / max(dur, 0.1)
     c.translate(0, P_TOP)
     c.scale(P_SCALE, P_SCALE)
