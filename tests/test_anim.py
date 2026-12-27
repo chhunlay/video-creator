@@ -214,3 +214,17 @@ def test_flow_carries_the_chosen_icon_or_nothing():
     spec.validate(dict(s, carry="none"), "Scene 1")
     with pytest.raises(PackError, match="unknown icon \"unicorn\""):
         spec.validate(dict(s, carry="unicorn"), "Scene 1")
+
+
+def test_sad_brows_fall_outwards_and_angry_brows_rise():
+    def brow_slope(mood, other):
+        """How far the outer half of the right brow sits below its inner half; sad and angry differ only in the brows."""
+        ims = [frame_image({"type": "person", "mood": m}, 4) for m in (mood, other)]
+        a, b = (im.load() for im in ims)
+        navy = [(x, y) for x in range(W) for y in range(H) if a[x, y] != b[x, y] and max(a[x, y]) < 100]
+        left, right = min(x for x, _ in navy), max(x for x, _ in navy)
+        brow = [(x, y) for x, y in navy if x > (left + right) / 2]
+        mid = sum(x for x, _ in brow) / len(brow)
+        mean = lambda ys: sum(ys) / len(ys)
+        return mean([y for x, y in brow if x > mid]) - mean([y for x, y in brow if x <= mid])
+    assert brow_slope("sad", "angry") > 3 and brow_slope("angry", "sad") < -3
