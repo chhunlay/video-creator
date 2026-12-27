@@ -11,6 +11,9 @@
 - 20 moving things for `idea` and `split`: bigsun, blacksun, orbit, earth, iceworld, jupiter, bee, rooster, sandwich, tomato, soup,
   snowflake, wheat, snowwheat, cablecar, mirrors, volcano, worms, monster, breakfast.
 
+### Fixed
+- `ytvc check` failed on a scene shorter than a second.
+
 ## 0.22.0 - 2026-12-27
 
 ### Added
