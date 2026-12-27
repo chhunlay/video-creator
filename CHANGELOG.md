@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.14.0 - 2026-12-27
+
+### Added
+- `"style": "bold"`: a second look for every animation, with layered hills, light and shadow. Stories without it
+  are drawn exactly as before.
+- `story` scenes (bold style): a man, woman, child and elder who walk, talk, sit, point and wave in eight places, by
+  day, at sunset and at night, with moods, things in their hands and speech bubbles timed to the voice.
+
 ## 0.13.3 - 2026-12-27
 
 ### Fixed
