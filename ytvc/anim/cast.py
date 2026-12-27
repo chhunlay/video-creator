@@ -4,7 +4,6 @@ import math
 import cairo
 
 from . import draw as d
-from .icons import icon
 
 
 def rgb(h):
@@ -317,6 +316,7 @@ def character(c, x, y, s, who, t, do="stand", mood="happy", holds=None, left=Fal
             c.scale(-1, 1)          # keep the thing itself the right way round
         d.circle(c, 0, 0, 70)
         fill(c, "#ffffff", .16)
+        from .parts import icon                    # parts builds on this module
         icon(c, holds, 0, 0, 118, 1, .04 * math.sin(t * 3))
         c.restore()
     _arm(c, (6, shoulder), near_up, near_fore, p, True)

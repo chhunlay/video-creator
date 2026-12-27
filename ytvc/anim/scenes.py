@@ -3,7 +3,7 @@ reveals[i] is when part i (see spec.parts) appears, timed to the voice."""
 import math
 import random
 
-from . import bold, cast
+from . import bold, cast, parts
 from . import draw as d
 from .icons import icon
 from .maps import draw_map
@@ -13,6 +13,10 @@ DEFAULT_BG = {"title": "sky", "person": "sky", "place": "city"}
 
 def bg_kind(spec):
     return spec.get("bg", DEFAULT_BG.get(spec["type"], "plain"))
+
+
+def _icon(spec):
+    return parts.icon if is_bold(spec) else icon
 
 
 def is_bold(spec):
@@ -25,7 +29,7 @@ def _frame(c, t, spec):
     if is_bold(spec):
         if not spec.get("_no_bg"):
             bold.background(c, t, kind)
-        d.heading(c, t, spec.get("title", ""), start=0.1)
+        parts.heading(c, t, spec.get("title", ""), start=0.1)
         return "night"
     if not spec.get("_no_bg"):                 # portrait Shorts paint their own, taller background
         d.background(c, t, kind)
@@ -63,12 +67,26 @@ def _label(c, s, x, y, max_w, alpha, col=d.NAVY, size=46, lines=2):
         d.text(c, line, x, y + i * size * 1.2, size, col=col, alpha=alpha, max_w=max_w)
 
 
+def _disc(c, spec, x, y, r, i, k):
+    """The disc behind icon number i."""
+    if is_bold(spec):
+        parts.badge(c, x, y, r, parts.tones({}, i), k)
+    else:
+        d.badge(c, x, y, r, d.ACCENTS[i % len(d.ACCENTS)], k)
+
+
 # ------------------------------------------------------------------ title
 def title(c, t, dur, spec, reveals):
     _frame(c, t, spec)
     k = d.pop(d.win(t, 0.15, 0.55))
     lines = d.wrap(spec["text"], 104, 1300, "ExtraBold")[:3]
     size = 104 if len(lines) < 3 else 86
+    if is_bold(spec):
+        size = min(150, d.fit_size(max(lines, key=len), 150, 1560, "ExtraBold")) if len(lines) < 3 else 112
+        below = parts.title(c, t, lines, size, 440)
+        parts.heading(c, t, spec.get("sub", ""), y=below + 76, start=0.6)
+        d.paper_plane(c, -200 + (d.W + 400) * (t / max(dur, 3)), 170 + 30 * math.sin(t * 1.8), 1.3, -0.12 * math.cos(t * 1.8))
+        return
     h = len(lines) * size * 1.2 + 120
     w = max(d.text_width(ln, size, "ExtraBold") for ln in lines) + 160
     c.save()
@@ -100,8 +118,8 @@ def icons(c, t, dur, spec, reveals):
         if k <= 0:
             continue
         y = 540 + 8 * math.sin(t * 2 + i)
-        d.badge(c, x, y, r, d.ACCENTS[i % len(d.ACCENTS)], k)
-        icon(c, it["icon"], x, y, r * 1.25, k, 0.05 * math.sin(t * 2.5 + i))
+        _disc(c, spec, x, y, r, i, k)
+        _icon(spec)(c, it["icon"], x, y, r * 1.25, k, 0.05 * math.sin(t * 2.5 + i))
         if it.get("off"):                                            # crossed out: "no phone"
             g = d.smooth(d.win(t, reveals[i] + 0.25, 0.3)) * r * 0.68
             if g > 0:
@@ -122,13 +140,16 @@ def flow(c, t, dur, spec, reveals):
     y = 540
     for i in range(len(items) - 1):                                  # arrows grow as the next step appears
         k = d.smooth(d.win(t, reveals[i + 1] - 0.15, 0.4))
-        d.arrow(c, xs[i] + r + 18, y, xs[i + 1] - r - 22, y, k, d.NAVY if kind != "night" else d.WHITE, 10)
+        if is_bold(spec):
+            parts.arrow(c, xs[i] + r + 30, xs[i + 1] - r - 34, y, k, t)
+        else:
+            d.arrow(c, xs[i] + r + 18, y, xs[i + 1] - r - 22, y, k, d.NAVY if kind != "night" else d.WHITE, 10)
     for i, (it, x) in enumerate(zip(items, xs)):
         k = _shown(t, reveals[i])
         if k <= 0:
             continue
-        d.badge(c, x, y, r, d.ACCENTS[i % len(d.ACCENTS)], k)
-        icon(c, it["icon"], x, y, r * 1.25, k)
+        _disc(c, spec, x, y, r, i, k)
+        _icon(spec)(c, it["icon"], x, y, r * 1.25, k)
         _label(c, it.get("label", ""), x, y + r + 66, gap - 50, d.win(t, reveals[i] + 0.15, 0.3), d.text_color(kind))
     done = reveals[-1] + 0.6
     carry = spec.get("carry", "coin")
@@ -138,10 +159,23 @@ def flow(c, t, dur, spec, reveals):
         i = min(int(seg), len(items) - 2)
         f = d.smooth(seg - i)
         cx = xs[i] + (xs[i + 1] - xs[i]) * f
-        icon(c, carry, cx, y - r - 55 - 30 * math.sin(f * math.pi), 70)
+        _icon(spec)(c, carry, cx, y - r - 55 - 30 * math.sin(f * math.pi), 70)
 
 
 # ------------------------------------------------------------------ compare
+def _bold_side(c, t, side, x, w, h, top, i):
+    tone = parts.TONES[("blue", "red")[i]]
+
+    def picture():
+        if side.get("icon"):
+            parts.icon(c, side["icon"], x, top + h * .28, 250, 1 + 0.03 * math.sin(t * 3 + i))
+    parts.card(c, x, top, w, h, tone, picture, t)
+    has_value = side.get("value") is not None
+    d.text(c, side["label"], x, top + h * (.65 if has_value else .77), 54, col=parts.rgb(parts.INK), max_w=w - 70)
+    if has_value:
+        d.text(c, str(side["value"]), x, top + h * .83, 92, "ExtraBold", parts.rgb(tone[1]), max_w=w - 70)
+
+
 def compare(c, t, dur, spec, reveals):
     kind = _frame(c, t, spec)
     for i, (side, x, col) in enumerate(((spec["left"], 520, d.BLUE), (spec["right"], 1400, d.RED))):
@@ -152,19 +186,25 @@ def compare(c, t, dur, spec, reveals):
         w, h, top = 620, 640, 250
         c.save()
         c.translate(dx, 0)
+        if is_bold(spec):
+            _bold_side(c, t, side, x, w, h, top, i)
+            c.restore()
+            continue
         d.flat_shadow(c, lambda: d.rrect(c, x - w / 2, top, w, h, 40), 12, 0.13)
         d.rrect(c, x - w / 2, top, w, h, 40)
         d.fill(c, d.WHITE)
         d.rrect(c, x - w / 2, top, w, 26, 13)
         d.fill(c, col)
         if side.get("icon"):
-            icon(c, side["icon"], x, top + 200, 230, 1 + 0.03 * math.sin(t * 3 + i))
+            _icon(spec)(c, side["icon"], x, top + 200, 230, 1 + 0.03 * math.sin(t * 3 + i))
         d.text(c, side["label"], x, top + 390, 54, max_w=w - 70)
         if side.get("value") is not None:
             d.text(c, str(side["value"]), x, top + 500, 86, "ExtraBold", col, max_w=w - 70)
         c.restore()
     k = _shown(t, reveals[1] + 0.2)
-    if k > 0:
+    if k > 0 and is_bold(spec):
+        parts.versus(c, d.W / 2, 570, k, t)
+    elif k > 0:
         c.save()
         c.translate(d.W / 2, 570)
         c.scale(k, k)
@@ -194,10 +234,13 @@ def bars(c, t, dur, spec, reveals):
         x = left + slot * (i + 0.5)
         h = tall * abs(it["value"]) / top_v * g
         col = d.COLORS.get(it.get("color"), d.ACCENTS[i % len(d.ACCENTS)])
-        d.rrect(c, x - bw / 2, base - h, bw, h + 14, 16)
-        d.fill(c, col)
-        c.rectangle(x - bw / 2, base - 2, bw, 16)
-        d.fill(c, col)
+        if is_bold(spec):
+            parts.bar(c, x, base, bw, h, tall, parts.tones(it, i))
+        else:
+            d.rrect(c, x - bw / 2, base - h, bw, h + 14, 16)
+            d.fill(c, col)
+            c.rectangle(x - bw / 2, base - 2, bw, 16)
+            d.fill(c, col)
         val = f"{spec.get('prefix', '')}{_fmt(it['value'] * g, decimals)}{spec.get('suffix', '')}"
         d.text(c, val, x, base - h - 46, 52, "ExtraBold", ink, max_w=slot - 10)
         _label(c, it["label"], x, base + 56, slot - 20, d.win(t, reveals[i], 0.3), ink, 40)
@@ -219,15 +262,19 @@ def counter(c, t, dur, spec, reveals):
             y = (rnd.uniform(0, d.H) - t * rnd.uniform(30, 70)) % (d.H + 200) - 100
             c.save()
             c.push_group()
-            icon(c, spec["icon"], x, y, rnd.uniform(60, 110), 1, 0.3 * math.sin(t + x))
+            _icon(spec)(c, spec["icon"], x, y, rnd.uniform(60, 110), 1, 0.3 * math.sin(t + x))
             c.pop_group_to_source()
             c.paint_with_alpha(0.18)
             c.restore()
-        icon(c, spec["icon"], d.W / 2, 330, 220, _shown(t, 0.1))
+        _icon(spec)(c, spec["icon"], d.W / 2, 330, 220, _shown(t, 0.1))
     pulse = 1 + (0.04 * math.sin((t - 0.3 - run) * 5) if t > 0.3 + run else 0)
     s = f"{spec.get('prefix', '')}{_fmt(v, decimals)}{spec.get('suffix', '')}"
     y = 600 if spec.get("icon") else 500
-    d.text(c, s, d.W / 2, y, 190, "ExtraBold", ink, scale=pulse, max_w=d.W - 200)
+    if is_bold(spec):
+        parts.glow(c, d.W / 2, y, 620, "#ff8a3d", 0.30)
+        parts.big_text(c, s, d.W / 2, y, 210, d.W - 200, pulse, "#ffd45c")
+    else:
+        d.text(c, s, d.W / 2, y, 190, "ExtraBold", ink, scale=pulse, max_w=d.W - 200)
     if spec.get("label"):
         _label(c, spec["label"], d.W / 2, y + 160, 1400, d.win(t, 0.5, 0.4), ink, 56)
 
@@ -261,7 +308,7 @@ def person(c, t, dur, spec, reveals):
         c.scale(k, k)
         c.translate(-(x + w / 2), -(y + h / 2))
         if ic:
-            icon(c, ic, x + 60 + icon_w / 2 - 20, y + h / 2, 170)
+            _icon(spec)(c, ic, x + 60 + icon_w / 2 - 20, y + h / 2, 170)
         for i, line in enumerate(lines):
             d.text(c, line, x + 55 + icon_w, y + h / 2 + (i - (len(lines) - 1) / 2) * 72, 58, anchor="l")
         c.restore()
@@ -274,7 +321,7 @@ def person(c, t, dur, spec, reveals):
         c.scale(k, k)
         d.circle(c, 0, 0, 160)
         d.fill(c, d.WHITE)
-        icon(c, ic, 0, 0, 200, 1, 0.06 * math.sin(t * 2.5))
+        _icon(spec)(c, ic, 0, 0, 200, 1, 0.06 * math.sin(t * 2.5))
         c.restore()
 
 
@@ -285,18 +332,24 @@ def pie(c, t, dur, spec, reveals):
     items = spec["items"]
     total = sum(max(0, it["value"]) for it in items) or 1
     cx, cy, r = 640, 590, 300
-    d.circle(c, cx, cy + 14, r)
-    d.fill(c, d.NAVY, 0.10)
-    a = -math.pi / 2
+    if not is_bold(spec):
+        d.circle(c, cx, cy + 14, r)
+        d.fill(c, d.NAVY, 0.10)
+    a, cut = -math.pi / 2, []
     for i, it in enumerate(items):
         span = 2 * math.pi * max(0, it["value"]) / total
         g = d.smooth(d.win(t, reveals[i], 0.7))
         col = d.COLORS.get(it.get("color"), d.ACCENTS[i % len(d.ACCENTS)])
+        if is_bold(spec):
+            col = parts.rgb(parts.tones(it, i)[0])
         if g > 0:
-            c.move_to(cx, cy)
-            c.arc(cx, cy, r, a, a + span * g)
-            c.close_path()
-            d.fill(c, col)
+            if is_bold(spec):
+                cut.append((a, a + span * g, parts.tones(it, i)))
+            else:
+                c.move_to(cx, cy)
+                c.arc(cx, cy, r, a, a + span * g)
+                c.close_path()
+                d.fill(c, col)
             ly = 330 + i * 100
             al = d.win(t, reveals[i], 0.3)
             d.rrect(c, 1100, ly - 24, 48, 48, 10)
@@ -305,6 +358,9 @@ def pie(c, t, dur, spec, reveals):
             d.text(c, pct, 1180, ly, 52, "ExtraBold", ink, al, anchor="l")
             d.text(c, it["label"], 1350, ly, 44, "SemiBold", ink, al, anchor="l", max_w=520)
         a += span
+    if is_bold(spec):
+        parts.slices(c, cx, cy, r * 1.08, cut, t)
+        return
     d.circle(c, cx, cy, r * 0.45)
     d.fill(c, (0.96, 0.97, 0.99) if kind != "night" else (0.12, 0.15, 0.30))
 
@@ -329,13 +385,19 @@ def timeline(c, t, dur, spec, reveals):
         if k <= 0:
             continue
         col = d.ACCENTS[i % len(d.ACCENTS)]
+        if is_bold(spec):
+            tone = parts.tones({}, i)
+            col = parts.rgb(tone[2])
+            parts.glow(c, x, y, 95, tone[0], 0.7 * min(1, k))
+            if it.get("icon"):
+                parts.badge(c, x, 330, 100, tone, k)
         d.circle(c, x, y, 26 * k)
         d.fill(c, col)
         d.circle(c, x, y, 11 * k)
         d.fill(c, d.WHITE)
         al = d.win(t, reveals[i] + 0.25, 0.3)
         if it.get("icon"):
-            icon(c, it["icon"], x, 330, 150, k)
+            _icon(spec)(c, it["icon"], x, 330, 125 if is_bold(spec) else 150, k)
         if it.get("date"):
             d.text(c, str(it["date"]), x, 500, 58, "ExtraBold", col, al, max_w=gap - 30)
         _label(c, it["label"], x, 690, gap - 40, al, ink, 40, 3)
@@ -351,7 +413,7 @@ def place(c, t, dur, spec, reveals):
     c.restore()
     d.fill(c, d.NAVY, 0.12)
     k = d.pop(d.win(t, 0.1, 0.6))
-    icon(c, spec["icon"], d.W / 2, 1000 - 300 * k, 600, k)
+    _icon(spec)(c, spec["icon"], d.W / 2, 1000 - 300 * k, 600, k)
     if is_bold(spec):
         bold.walkers(c, t)
         return
@@ -371,7 +433,7 @@ def story(c, t, dur, spec, reveals):
     if not spec.get("_no_bg"):
         bold.backdrop(c, t, spec)
     bold.people(c, t, dur, spec, reveals)
-    d.heading(c, t, spec.get("title", ""), start=0.1)
+    parts.heading(c, t, spec.get("title", ""), start=0.1)
 
 
 SCENES = {"title": title, "icons": icons, "flow": flow, "compare": compare, "bars": bars, "counter": counter,

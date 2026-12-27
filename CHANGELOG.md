@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.15.0 - 2026-12-27
+
+### Added
+- Bold maps: sea with shallow coasts, countries that rise off the land, solid pins, and lights that keep running along
+  a route after it arrives, by day, at sunset or at night (`bg`).
+- Bold icons, discs, bars, pies, comparison cards, counters, timelines, headings and title cards with light and depth.
+
+### Changed
+- Maps in the bold style start in the sunset look instead of the classic dark one.
+
 ## 0.14.0 - 2026-12-27
 
 ### Added
