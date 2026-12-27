@@ -786,11 +786,44 @@ def drive(c):
     fill(c, GREEN)
 
 
+def microphone(c):
+    """An old studio microphone on its stand."""
+    c.rectangle(-7, 30, 14, 52)
+    fill(c, NAVY)
+    rrect(c, -44, 78, 88, 16, 8)
+    fill(c, NAVY)
+    rrect(c, -42, -94, 84, 132, 40)
+    fill(c, GREY)
+    for y in (-66, -46, -26):
+        rrect(c, -28, y, 56, 9, 4)
+        fill(c, NAVY)
+    c.rectangle(-42, -8, 84, 12)
+    fill(c, GOLD)
+
+
+def clipboard(c):
+    """Notes with ticks on a board."""
+    rrect(c, -64, -82, 128, 174, 14)
+    fill(c, BROWN)
+    c.rectangle(-50, -62, 100, 140)
+    fill(c, WHITE)
+    rrect(c, -30, -98, 60, 34, 10)
+    fill(c, GREY)
+    for y in (-34, 4, 42):
+        c.move_to(-38, y)
+        c.line_to(-31, y + 8)
+        c.line_to(-18, y - 9)
+        stroke(c, GREEN, 6)
+        c.rectangle(-6, y - 4, 44, 8)
+        fill(c, NAVY)
+
+
 ICONS = {f.__name__: f for f in (
     coin, cash, bank, house, car, shop, card, phone, person, people, chart_up, chart_down, clock, piggy, gold,
     shield, lock, question, idea, globe, factory, briefcase, school, heart, warning, check, cross, cart, gift,
     plane, document, calendar, percent, fire, tree, star, candle, lamp, ship,
-    letter, radio, tv, bell, bed, laptop, robot, hammer, moon, tap, train, sun, telegraph, hook, drive)}
+    letter, radio, tv, bell, bed, laptop, robot, hammer, moon, tap, train, sun, telegraph, hook, drive,
+    microphone, clipboard)}
 
 
 def icon(c, name, x, y, size, k=1.0, rot=0.0):
