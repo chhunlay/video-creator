@@ -50,7 +50,7 @@ Tested by rebuilding *The Wrong Turn That Started WWI*: all 83 cuts within 0.3 s
 ```bash
 brew install ffmpeg whisper-cpp
 python3 -m venv .venv && .venv/bin/pip install -e '.[dev,voice,anim,ai]'
-.venv/bin/pytest            # 305 tests
+.venv/bin/pytest            # 320 tests
 ```
 
 The Inter font downloads into `fonts/` on the first build, the Kokoro voice model (~340 MB) into
@@ -197,7 +197,7 @@ exactly as long as the scene's slot. A scene that already has a file is skipped,
 - Icons: coin, cash, bank, house, car, shop, card, phone, person, people, chart_up, chart_down, clock, piggy, gold,
   shield, lock, question, idea, globe, factory, briefcase, school, heart, warning, check, cross, cart, gift, plane,
   document, calendar, percent, fire, tree, star, candle, lamp, ship, letter, radio, tv, bell, bed, laptop, robot,
-  hammer, moon, tap.
+  hammer, moon, tap, train, sun, telegraph, hook, drive.
 
 ### Bold style
 
@@ -211,7 +211,7 @@ hills, light and shadow. Without it a story keeps the classic look. It also adds
 ```
 
 - `place`: home, street, shop, office, countryside, ocean (a pier), seabed (with the internet cable), space.
-  `time`: day, sunset (default) or night. `title` is optional.
+  `time`: day, sunset (default) or night; home, street, countryside and ocean also have `aurora`. `title` is optional.
 - `cast`: up to 3 people, left to right. `who`: man, woman, child, elder. `do`: stand, walk, talk, sit, point, wave.
   `mood` as below, `holds` any icon, `say` a speech bubble (`at`: the phrase that brings it up), `face`: left or right,
   `wear` another colour for the clothes (as item colours: blue, red, green …), so one figure can play several people.
