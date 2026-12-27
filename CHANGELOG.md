@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.16.0 - 2026-12-27
+
+### Added
+- `wear` for the people of a `story` scene: another colour for their clothes, so one figure can play several people.
+
+### Fixed
+- One-line speech bubbles no longer touch the heading of a `story` scene.
+
 ## 0.15.0 - 2026-12-27
 
 ### Added
