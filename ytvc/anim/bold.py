@@ -1,5 +1,5 @@
 """The bold style: rich colours, layered hills that move at different speeds, light and shadow, and a cast of people
-in eight places by day, at sunset and at night. A story uses it with "style": "bold" in story.json."""
+in many places by day, at sunset and at night. A story uses it with "style": "bold" in story.json."""
 import math
 import random
 
@@ -11,7 +11,7 @@ from .cast import blob, d_mix, fill, limb, rgb, solid
 
 GROUND = 925                      # where people's feet are
 SCALE = 1.12                      # the size of the people in a story scene
-INDOORS = ("home", "shop", "office")
+INDOORS = ("home", "shop", "office", "bedroom", "lab", "studio")
 
 # sky: top to horizon; hills: far to near, each a light band; path: the ground, top to bottom
 TIMES = {
@@ -610,9 +610,284 @@ def space(c, t, look, cam):
         c.restore()
 
 
+def bedroom(c, t, look, cam):
+    _room(c, look, tuple(d_mix(a, b, .45) for a, b in zip(look["wall"], ("#4a5fb8", "#33408c", "#8f9fe8"))))
+    _view(c, t, look, 170, 190, 400, 330)
+    for x, way in ((118, 1), (622, -1)):                                    # curtains
+        solid(c, [(x - 52, 130), (x + 52, 130), (x + 40 - 20 * way, 420), (x + 56, 640), (x - 56, 640), (x - 40 - 20 * way, 420)],
+              ("#c8365a", "#8f2650", "#f0607a"), [(x - 24, 200)], [(x + 30, 200)])
+    d.rrect(c, 60, 116, 620, 20, 10)
+    fill(c, "#fff0d8")
+    d.circle(c, 960, 300, 74)                                               # clock
+    fill(c, "#fff0d8")
+    d.circle(c, 960, 300, 70)
+    d.stroke(c, rgb("#2a1a55"), 11)
+    for a, ln in ((t * .5, 50), (t * .5 / 12 + 5.8, 33)):
+        limb(c, [(960, 300), (960 + ln * math.sin(a), 300 - ln * math.cos(a))], 7, "#2a1a55")
+    wood = ("#8a4b3a", "#5f2f3a", "#b56a4a")
+    _box(c, 1560, 520, 44, 372, wood, .3, 14)                               # bed, its head on the right
+    _box(c, 830, 690, 36, 202, wood, .3, 12)
+    _box(c, 850, 800, 730, 58, wood, .2)
+    _box(c, 860, 728, 704, 82, ("#fff0d8", "#d9c3cf", "#ffffff"), .15, 20)
+    solid(c, [(1380, 650), (1550, 640), (1568, 740), (1376, 744)], ("#ffffff", "#cfd3f0", "#ffffff"), [(1395, 660)], [(1700, 660)])
+    solid(c, [(852, 716), (1100, 690), (1376, 706), (1400, 820), (1360, 846), (860, 846)], ("#3f7be0", "#2c50b0", "#7fb4ff"),
+          [(890, 720)], [(1330, 700), (1350, 850)])
+    _box(c, 1660, 740, 170, 152, wood, .3, 10)                              # bedside table with a lamp
+    d.circle(c, 1745, 812, 9)
+    fill(c, "#ffd27a")
+    limb(c, [(1745, 740), (1745, 660)], 12, "#fff0d8")
+    _glow(c, 1745, 620, 380, "#ffd98a", .24 + .34 * look["star"])
+    d.poly(c, [(1705, 560), (1785, 560), (1815, 668), (1675, 668)])
+    fill(c, "#ffe9a8")
+    d.poly(c, [(1765, 560), (1785, 560), (1815, 668), (1782, 668)])
+    fill(c, "#ffc75f")
+
+
+def lab(c, t, look, cam):
+    _room(c, look, tuple(d_mix(a, b, .55) for a, b in zip(look["wall"], ("#4fa8b0", "#2f7a8c", "#a8e8e0"))))
+    d.rrect(c, 150, 180, 640, 380, 24)                                      # monitor with brain waves
+    fill(c, "#e9f0ff")
+    d.rrect(c, 172, 202, 596, 336, 12)
+    fill(c, "#12204a")
+    for row, (col, quick, tall) in enumerate((("#5fd6a8", 34, 30), ("#ffd27a", 15, 44), ("#ff7a8a", 60, 20))):
+        y = 270 + row * 100
+        for i in range(0, 561, 4):
+            x = 190 + i
+            v = math.sin((i + t * 90) / quick) * (.55 + .45 * math.sin((i + t * 90) / 97 + row))
+            (c.move_to if i == 0 else c.line_to)(x, y + tall * v)
+        d.stroke(c, rgb(col), 6)
+    limb(c, [(470, 560), (470, 650)], 22, "#c3cbe8")
+    d.rrect(c, 1010, 210, 330, 250, 10)                                     # a board with the head of a sleeper
+    fill(c, "#fff0d8")
+    d.rrect(c, 1150, 390, 50, 70, 8)
+    fill(c, "#d17c66")
+    for x in (1108, 1242):
+        d.circle(c, x, 342, 15)
+        fill(c, "#d17c66")
+    d.rrect(c, 1110, 240, 130, 176, 62)
+    fill(c, "#f2a57c")
+    for x in (1146, 1204):                                                  # eyes closed
+        c.move_to(x - 15, 338)
+        c.curve_to(x - 8, 350, x + 8, 350, x + 15, 338)
+        d.stroke(c, rgb("#6b1f3a"), 5)
+    c.move_to(1160, 384)
+    c.curve_to(1168, 391, 1182, 391, 1190, 384)
+    d.stroke(c, rgb("#6b1f3a"), 5)
+    for i, (x, y) in enumerate(((1128, 290), (1156, 262), (1194, 262), (1222, 290))):      # sensors and their wires
+        c.move_to(x, y)
+        c.curve_to(x, y - 30, 1280, 230, 1318, 250 + i * 18)
+        d.stroke(c, rgb("#7f9be0"), 3)
+        d.circle(c, x, y, 9 + 2 * math.sin(t * 3 + i))
+        fill(c, ("#ff5a6e", "#ffc63d", "#1b8f7a")[i % 3])
+    for y in (340, 520):                                                    # shelves of bottles
+        c.rectangle(1450, y, 380, 16)
+        fill(c, "#e9f0ff")
+        for i in range(5):
+            col, h = ("#5fd6a8", "#ff7a8a", "#ffd27a", "#7fb4ff", "#c79bff")[(i + y // 180) % 5], (70, 100, 84, 60, 92)[(i + y) % 5]
+            d.rrect(c, 1470 + i * 72, y - h, 48, h, 12)
+            fill(c, "#ffffff", .75)
+            d.rrect(c, 1470 + i * 72, y - h * .6, 48, h * .6, 12)
+            fill(c, col)
+    _box(c, 130, 650, 700, 40, ("#ffffff", "#c3cbe8", "#ffffff"), .2, 8)    # bench
+    for x in (160, 780):
+        c.rectangle(x, 690, 20, 200)
+        fill(c, "#8f9bc8")
+    solid(c, [(1130, 740), (1700, 740), (1712, 806), (1120, 806)], ("#ffffff", "#c3cbe8", "#ffffff"), [(1140, 740)], [(1690, 740)])
+    _box(c, 1130, 790, 570, 34, ("#7f9be0", "#5a74bc", "#a8c0ff"), .2, 8)   # a couch for the sleeper
+    solid(c, [(1580, 690), (1690, 690), (1700, 750), (1570, 752)], ("#cfe0ff", "#a8b8ea", "#ffffff"), [(1590, 700)], [(1690, 700)])
+    for x in (1160, 1650):
+        c.rectangle(x, 822, 18, 70)
+        fill(c, "#8f9bc8")
+
+
+def studio(c, t, look, cam):
+    """A radio studio with glass walls in the middle of a big city."""
+    _sky(c, t, look, orb=(1560, 230, 70))
+    for gap, tones, base, seed, tall in ((150, look["far"], 760, 4, 480), (230, look["mid"], 800, 11, 560)):
+        rnd = random.Random(seed)
+        for x in range(-40, d.W, gap):
+            h = rnd.uniform(.5, 1) * tall
+            _box(c, x, base - h, gap * .9, h + 100, (tones[0], tones[2], d_mix(tones[0], "#ffffff", .2)))
+            for wy in range(int(base - h) + 22, base, 42):
+                for wx in range(int(x + 18), int(x + gap * .9 - 30), 44):
+                    if rnd.random() < .5:
+                        c.rectangle(wx, wy, 22, 20)
+                        fill(c, look["lit"], .75)
+    for i, (x, y, w, h, col) in enumerate(((190, 280, 200, 120, "#ff4f7a"), (462, 430, 140, 165, "#ffd45c"), (1330, 270, 230, 110, "#4fd8ff"),
+                                           (1620, 440, 190, 130, "#ff8a3d"))):      # bright signs, with shapes and no brands
+        on = .72 + .28 * math.sin(t * (2 + i) + i * 2)
+        _glow(c, x + w / 2, y + h / 2, w * 1.3, col, .45 * on)
+        d.rrect(c, x, y, w, h, 12)
+        fill(c, "#1a0b3a")
+        d.rrect(c, x + 9, y + 9, w - 18, h - 18, 8)
+        fill(c, col, on)
+        r, mx, my = min(w, h) * .3, x + w / 2, y + h / 2
+        if i % 2:
+            d.circle(c, mx, my, r * .85)
+        else:
+            d.poly(c, [(mx + r * (1, .45)[k % 2] * math.sin(k * math.pi / 5), my - r * (1, .45)[k % 2] * math.cos(k * math.pi / 5))
+                       for k in range(10)])
+        fill(c, "#ffffff", .9)
+    c.rectangle(0, 0, d.W, 850)                                             # the glass
+    fill(c, "#bfe9ff", .10)
+    for x in (150, 830, 1400):
+        d.poly(c, [(x, 80), (x + 110, 80), (x - 190, 850), (x - 300, 850)])
+        fill(c, "#ffffff", .10)
+    for x in (0, 630, 1270, 1894):
+        c.rectangle(x, 60, 26, 800)
+        fill(c, "#2a1a55")
+        c.rectangle(x, 60, 7, 800)
+        fill(c, "#6a55b0")
+    c.rectangle(0, 0, d.W, 78)
+    fill(c, "#2a1a55")
+    c.rectangle(0, 850, d.W, 230)
+    fill(c, "#4a2838")
+    for y in (850, 920, 1000):
+        c.rectangle(0, y, d.W, 6)
+        fill(c, "#2f1830")
+    _glow(c, 960, 130, 260, "#ff4a55", .35 + .15 * math.sin(t * 3))
+    d.rrect(c, 820, 86, 280, 88, 14)
+    fill(c, "#ff3b4a")
+    d.text(c, "ON AIR", 960, 130, 52, col=rgb("#ffffff"))
+    _box(c, 760, 716, 420, 30, ("#b56a4a", "#8a4b3a", "#e0906a"), .2, 8)    # desk, record player and microphone
+    for x in (790, 1130):
+        c.rectangle(x, 746, 20, 144)
+        fill(c, "#5f2f3a")
+    _box(c, 960, 676, 200, 40, ("#e4572e", "#b23a48", "#ff9558"), .3, 8)
+    c.save()
+    c.translate(1050, 672)
+    c.scale(1, .22)
+    d.circle(c, 0, 0, 82)
+    fill(c, "#1a0f33")
+    c.rotate(t * 3)
+    c.rectangle(20, -5, 50, 10)
+    fill(c, "#6a55b0")
+    d.circle(c, 0, 0, 24)
+    fill(c, "#ffd27a")
+    c.restore()
+    limb(c, [(820, 716), (820, 620), (866, 584)], 10, "#1a0f33")
+    d.rrect(c, 852, 530, 46, 76, 23)
+    fill(c, "#c3bfdc")
+    c.rectangle(852, 572, 46, 8)
+    fill(c, "#ffc63d")
+
+
+def _snow(look):
+    return tuple(d_mix(white, tint, .16 + .34 * look["star"]) for white, tint in
+                 zip(("#ffffff", "#e6f1fb", "#c9dff2", "#a9c6e4"), (look["haze"], look["mid"][0], look["mid"][1], look["mid"][2])))
+
+
+def _penguin(c, x, y, s, t):
+    """A chinstrap penguin that keeps nodding off."""
+    nap = max(0, math.sin(t * .9)) ** .5
+    c.save()
+    c.translate(x, y)
+    c.scale(s, s)
+    for fx in (-20, 14):
+        d.rrect(c, fx - 12, -10, 34, 12, 6)
+        fill(c, "#ff8f5a")
+    solid(c, [(-40, -150), (36, -150), (58, -70), (44, 0), (-44, 0), (-58, -70)], ("#1c1a3e", "#110f2a", "#3a3a78"), [(-30, -120)], [(44, -120)])
+    blob(c, [(0, -128), (34, -120), (46, -60), (34, -6), (-10, -6), (-14, -70)])
+    fill(c, "#ffffff")
+    c.translate(4, -146 + 9 * nap)
+    c.rotate(.28 * nap)
+    d.circle(c, 0, -20, 36)
+    fill(c, "#1c1a3e")
+    d.circle(c, 9, -13, 26)
+    fill(c, "#ffffff")
+    c.move_to(-16, -4)
+    c.curve_to(-4, 14, 20, 14, 33, -2)
+    d.stroke(c, rgb("#1c1a3e"), 4)
+    d.poly(c, [(30, -24), (58, -13), (30, -8)])
+    fill(c, "#2a2550")
+    if nap > .45:
+        c.move_to(9, -20)
+        c.curve_to(13, -15, 19, -15, 23, -20)
+        d.stroke(c, rgb("#1c1a3e"), 4)
+    else:
+        d.circle(c, 16, -21, 5)
+        fill(c, "#1c1a3e")
+    c.restore()
+
+
+def ice(c, t, look, cam):
+    """The snow of Antarctica, with its penguins."""
+    snow = _snow(look)
+    _sky(c, t, look, cam)
+    _ridge(c, 560, 21, cam * .12, 70, (snow[1], snow[2], snow[3]), 46)
+    c.rectangle(0, 690, d.W, 200)
+    fill(c, d_mix(look["sky"][1], "#2f8fc0", .5))
+    for i in range(16):
+        rnd = random.Random(i + 31)
+        d.rrect(c, (rnd.uniform(0, d.W) - cam * .3 + 14 * math.sin(t + i)) % (d.W + 200) - 100, rnd.uniform(706, 800), rnd.uniform(60, 170), 6, 3)
+        fill(c, "#ffffff", .35)
+    for k, x in _repeat(cam, 760, .4):                                      # icebergs
+        rnd = random.Random(k * 5 + 2)
+        s, y = rnd.uniform(.7, 1.2), 756 + 5 * math.sin(t * .8 + k)
+        d.poly(c, [(x - 150 * s, y), (x - 96 * s, y - 110 * s), (x - 20 * s, y - 80 * s), (x + 44 * s, y - 170 * s), (x + 150 * s, y)])
+        fill(c, snow[0])
+        d.poly(c, [(x + 44 * s, y - 170 * s), (x + 150 * s, y), (x + 20 * s, y)])
+        fill(c, snow[3])
+    _ridge(c, 850, 6, cam, 12, snow, 52)
+    for k, x in _repeat(cam, 330):
+        rnd = random.Random(k * 11 + 4)
+        _penguin(c, x + rnd.uniform(-70, 70), rnd.uniform(868, 892), rnd.uniform(.72, .95), t + rnd.uniform(0, 7))
+    for i in range(70):
+        rnd = random.Random(i + 90)
+        fall = rnd.uniform(40, 110)
+        d.circle(c, (rnd.uniform(0, d.W) - cam * .7 - t * 40 + 20 * math.sin(t + i)) % d.W, (rnd.uniform(0, d.H) + t * fall) % d.H, rnd.uniform(2, 5))
+        fill(c, "#ffffff", .75)
+
+
+def mind(c, t, look, cam):
+    """Inside somebody's head: brain cells that light up, and memories hanging like photographs."""
+    tint = look["star"] * .4
+    a, b, e = (d_mix(x, look["edge"], tint) for x in ("#5a2a9c", "#a8328f", "#ff7a8a"))
+    _linear(c, 0, 960, (0, a, 1), (.6, b, 1), (1, e, 1))
+    c.paint()
+    rnd = random.Random(5)
+    cells = [(120 + (i % 7) * 280 + rnd.uniform(-90, 90), 120 + (i // 7) * 210 + rnd.uniform(-60, 60)) for i in range(21)]
+    pairs = [(i, j) for i, p in enumerate(cells) for j, q in enumerate(cells) if i < j and math.dist(p, q) < 330]
+    for n, (i, j) in enumerate(pairs):
+        (x0, y0), (x1, y1) = cells[i], cells[j]
+        c.move_to(x0, y0)
+        c.curve_to(x0 + 60, y0 + 40, x1 - 60, y1 - 40, x1, y1)
+        d.stroke(c, rgb("#ffb0d8"), 7, .32)
+        k = (t * .6 + n * .37) % 1                                          # a signal on its way
+        u = 1 - k
+        x = u ** 3 * x0 + 3 * u * u * k * (x0 + 60) + 3 * u * k * k * (x1 - 60) + k ** 3 * x1
+        y = u ** 3 * y0 + 3 * u * u * k * (y0 + 40) + 3 * u * k * k * (y1 - 40) + k ** 3 * y1
+        _glow(c, x, y, 26, "#fff0a8", .8)
+    for i, (x, y) in enumerate(cells):
+        on = .5 + .5 * math.sin(t * 1.7 + i * 2.1)
+        _glow(c, x, y, 90, "#ffd45c", .5 * on)
+        d.circle(c, x, y, 26)
+        fill(c, "#7340c4")
+        d.circle(c, x, y, 16)
+        fill(c, d_mix("#c79bff", "#fff0a8", on))
+    for i, x in enumerate((170, 560, 1340, 1730)):                          # photographs on strings
+        y, sway = (420, 330, 360, 450)[i], .05 * math.sin(t * 1.1 + i)
+        c.save()
+        c.translate(x, 0)
+        c.rotate(sway)
+        c.move_to(0, 0)
+        c.line_to(0, y)
+        d.stroke(c, rgb("#ffe0f0"), 3)
+        d.rrect(c, -86, y, 172, 180, 8)
+        fill(c, "#fff8ec")
+        c.rectangle(-70, y + 16, 140, 112)
+        fill(c, ("#7fc4ff", "#ffb066", "#8fd3a8", "#c79bff")[i])
+        d.circle(c, 34, y + 48, 16)
+        fill(c, "#fff0a8")
+        d.poly(c, [(-70, y + 128), (-20, y + 66), (16, y + 104), (40, y + 82), (70, y + 128)])
+        fill(c, ("#2f7a5f", "#a5325f", "#1f6b70", "#4a2482")[i])
+        c.restore()
+    _ridge(c, 850, 8, cam, 16, ("#8a2f8c", "#6a2580", "#4a1c6c", "#2f1456"), 48)
+
+
 PLACES = {"home": home, "street": street, "shop": shop, "office": office, "countryside": countryside, "ocean": ocean,
-          "seabed": seabed, "space": space}
-FOOT = {"home": "#4a2838", "shop": "#4a2838", "office": "#4a2838"}      # below the frame in a Short; others: the look
+          "seabed": seabed, "space": space, "bedroom": bedroom, "lab": lab, "studio": studio, "ice": ice, "mind": mind}
+FOOT = {**dict.fromkeys(INDOORS, "#4a2838"), "mind": "#2f1456"}         # below the frame in a Short; others: the look
 
 
 def _abstract(c, t):
@@ -656,6 +931,8 @@ def ground(spec):
     place, time = setting(spec)
     if place is None:
         return None, None
+    if place == "ice":
+        return GROUND, rgb(_snow(TIMES[time])[3])
     return GROUND, rgb(FOOT.get(place, TIMES[time]["path"][3]))
 
 

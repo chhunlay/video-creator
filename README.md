@@ -50,7 +50,7 @@ Tested by rebuilding *The Wrong Turn That Started WWI*: all 83 cuts within 0.3 s
 ```bash
 brew install ffmpeg whisper-cpp
 python3 -m venv .venv && .venv/bin/pip install -e '.[dev,voice,anim,ai]'
-.venv/bin/pytest            # 344 tests
+.venv/bin/pytest            # 356 tests
 ```
 
 The Inter font downloads into `fonts/` on the first build, the Kokoro voice model (~340 MB) into
@@ -210,8 +210,10 @@ hills, light and shadow. Without it a story keeps the classic look. It also adds
   {"who": "elder", "do": "walk", "holds": "radio"}]}
 ```
 
-- `place`: home, street, shop, office, countryside, ocean (a pier), seabed (with the internet cable), space.
-  `time`: day, sunset (default) or night; home, street, countryside and ocean also have `aurora`. `title` is optional.
+- `place`: home, street, shop, office, countryside, ocean (a pier), seabed (with the internet cable), space, bedroom, lab, studio (a glass
+  radio booth), ice (penguins), mind (inside a head).
+  `time`: day, sunset (default) or night; home, bedroom, street, countryside, ocean and
+  ice also have `aurora`. `title` is optional.
 - `cast`: up to 3 people, left to right. `who`: man, woman, child, elder, teen, host (suit and
   tie), scientist. `do`: stand, walk, talk, sit, point, wave.
   `mood` as below, `holds` any icon, `say` a speech bubble (`at`: the phrase that brings it up), `face`: left or right,
