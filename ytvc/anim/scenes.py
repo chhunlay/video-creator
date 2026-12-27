@@ -83,7 +83,7 @@ def icons(c, t, dur, spec, reveals):
     kind = _frame(c, t, spec)
     items = spec["items"]
     xs, gap = _row(len(items))
-    r = min(140, gap * 0.36)
+    r = min(140, gap * 0.36) if len(items) > 1 else 220
     for i, (it, x) in enumerate(zip(items, xs)):
         k = _shown(t, reveals[i])
         if k <= 0:
@@ -91,7 +91,15 @@ def icons(c, t, dur, spec, reveals):
         y = 540 + 8 * math.sin(t * 2 + i)
         d.badge(c, x, y, r, d.ACCENTS[i % len(d.ACCENTS)], k)
         icon(c, it["icon"], x, y, r * 1.25, k, 0.05 * math.sin(t * 2.5 + i))
-        _label(c, it.get("label", ""), x, y + r + 70, gap - 40, d.win(t, reveals[i] + 0.15, 0.3), d.text_color(kind))
+        if it.get("off"):                                            # crossed out: "no phone"
+            g = d.smooth(d.win(t, reveals[i] + 0.25, 0.3)) * r * 0.68
+            if g > 0:
+                for col, w in ((d.WHITE, r * 0.2), (d.RED, r * 0.12)):
+                    c.move_to(x + r * 0.68, y - r * 0.68)
+                    c.line_to(x + r * 0.68 - 2 * g, y - r * 0.68 + 2 * g)
+                    d.stroke(c, col, w)
+        _label(c, it.get("label", ""), x, y + r + 70, (gap if len(items) > 1 else 1000) - 40, d.win(t, reveals[i] + 0.15, 0.3), d.text_color(kind),
+               46 if len(items) > 1 else 60)
 
 
 # ------------------------------------------------------------------ flow
@@ -112,13 +120,14 @@ def flow(c, t, dur, spec, reveals):
         icon(c, it["icon"], x, y, r * 1.25, k)
         _label(c, it.get("label", ""), x, y + r + 66, gap - 50, d.win(t, reveals[i] + 0.15, 0.3), d.text_color(kind))
     done = reveals[-1] + 0.6
-    if t > done and len(items) > 1:                                  # a coin travels along the chain
+    carry = spec.get("carry", "coin")
+    if t > done and carry != "none":                                 # a coin (or "carry") travels along the chain
         u = ((t - done) / 1.6) % 1.0
         seg = u * (len(items) - 1)
         i = min(int(seg), len(items) - 2)
         f = d.smooth(seg - i)
         cx = xs[i] + (xs[i + 1] - xs[i]) * f
-        icon(c, "coin", cx, y - r - 55 - 30 * math.sin(f * math.pi), 70)
+        icon(c, carry, cx, y - r - 55 - 30 * math.sin(f * math.pi), 70)
 
 
 # ------------------------------------------------------------------ compare
