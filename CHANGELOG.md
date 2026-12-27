@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.18.0 - 2026-12-27
+
+### Added
+- Three more people for `story` and `person` scenes: teen, host (suit and tie) and scientist (white coat, glasses).
+- `tired` (0 to 3) for the people of a `story` scene: heavy eyes, pale skin, messy hair and a hanging head.
+- Icons: microphone, clipboard.
+
 ## 0.17.0 - 2026-12-27
 
 ### Added
