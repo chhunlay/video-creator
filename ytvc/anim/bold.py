@@ -953,6 +953,19 @@ def camera(spec, t):
     return None
 
 
+def frame_view(c, spec):
+    """For "view": "close", moves the picture so the first person's face fills one side of it."""
+    if spec.get("view") != "close":
+        return
+    m, k = spec["cast"][0], 2.3
+    x = _spots(len(spec["cast"]))[0]
+    face = GROUND - cast.HEIGHT * SCALE * cast.PEOPLE[m["who"]]["size"] * .80 + (62 * SCALE if m.get("do") == "sit" else 0)
+    left = min(max(x - 620 / k, 0), d.W - d.W / k)
+    top = min(max(face - 560 / k, 0), d.H - d.H / k)
+    c.scale(k, k)
+    c.translate(-left, -top)
+
+
 def backdrop(c, t, spec):
     """Paints the place of a "story" scene."""
     look, cam = TIMES[spec.get("time", "sunset")], camera(spec, t)
