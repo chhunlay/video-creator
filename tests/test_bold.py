@@ -133,3 +133,22 @@ def test_bold_icons_have_light_and_shadow_but_the_same_outline(name):
     off = max(abs(a - b) for a, b in zip(flat.getchannel("A").get_flattened_data(), lit.getchannel("A").get_flattened_data()))
     assert off <= 3
     assert flat.convert("RGB").tobytes() != lit.convert("RGB").tobytes()
+
+
+def test_wear_changes_the_clothes():
+    def scene(**extra):
+        return bold({"type": "story", "place": "street", "cast": [dict({"who": "woman"}, **extra)]})
+    assert len({image(scene(**w)).tobytes() for w in ({}, {"wear": "blue"}, {"wear": "green"})}) == 3
+
+
+def test_an_unknown_clothes_colour_is_refused():
+    with pytest.raises(PackError, match='unknown wear "tartan"'):
+        spec.validate({"type": "story", "place": "street", "cast": [{"who": "woman", "wear": "tartan"}]}, "Scene 1", "bold")
+
+
+@pytest.mark.parametrize("who", spec.WHO)
+def test_a_speech_bubble_stays_clear_of_the_heading(who):
+    def top(**extra):
+        s = {"type": "story", "place": "shop", "title": "The oldest payment system", "cast": [dict({"who": who}, **extra)]}
+        return image(bold(s), 5.0).crop((0, 0, W, 175)).tobytes()
+    assert top() == top(say="Pay me tomorrow.")
