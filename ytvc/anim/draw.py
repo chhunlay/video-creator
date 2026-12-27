@@ -401,7 +401,7 @@ def person(c, x, y, s=1.0, t=0.0, mood="happy", shirt=BLUE, raise_arm=0.0, look=
             circle(c, ex + look * 6 + 4, ey - 4, 3.5)
             fill(c, WHITE)
         if mood in ("sad", "angry", "think"):
-            tilt = {"sad": -0.35, "angry": 0.35, "think": 0.2 * side}[mood]
+            tilt = {"sad": 0.35, "angry": -0.35, "think": 0.2 * side}[mood]
             c.save()
             c.translate(ex, ey - 32)
             c.rotate(tilt * side)

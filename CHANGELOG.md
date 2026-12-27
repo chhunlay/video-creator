@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.2 - 2026-12-27
+
+### Fixed
+- The `sad` and `angry` faces had each other's eyebrows.
+
 ## 0.13.1 - 2026-12-27
 
 ### Fixed
