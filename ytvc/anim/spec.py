@@ -2,6 +2,11 @@
 from ..errors import PackError
 
 BGS = ("sky", "plain", "city", "night")
+STYLES = ("classic", "bold")
+WHO = ("man", "woman", "child", "elder")
+ACTIONS = ("stand", "walk", "talk", "sit", "point", "wave")
+PLACES = ("home", "street", "shop", "office", "countryside", "ocean", "seabed", "space")
+TIMES = ("day", "sunset", "night")
 MOODS = ("happy", "sad", "think", "surprised", "angry")
 COLOR_NAMES = ("blue", "red", "green", "yellow", "purple", "orange", "navy", "grey")
 ICON_NAMES = (
@@ -20,12 +25,13 @@ TYPES = {
     "compare": (("left", "right"), ("title", "bg"), ("icon", "label", "value", "at"), None),
     "bars": (("items",), ("title", "bg", "prefix", "suffix"), ("label", "value", "color", "at"), (1, 6)),
     "counter": (("value",), ("from", "prefix", "suffix", "label", "icon", "decimals", "bg"), None, None),
-    "person": ((), ("say", "mood", "icon", "title", "bg", "at"), None, None),
+    "person": ((), ("say", "mood", "icon", "title", "bg", "at", "who"), None, None),
     "pie": (("items",), ("title", "bg"), ("label", "value", "color", "at"), (2, 6)),
     "timeline": (("items",), ("title", "bg"), ("date", "label", "icon", "at"), (2, 6)),
     "place": (("icon",), ("title", "bg"), None, None),
     "map": (("items",), ("title", "bg", "focus"),
             ("country", "place", "route", "lat", "lon", "label", "color", "icon", "at"), (1, 8)),
+    "story": (("place",), ("time", "cast", "title"), None, None),
 }
 ITEM_NEEDS = {"icons": ("icon",), "flow": ("icon",), "compare": ("label",), "bars": ("label", "value"),
               "pie": ("label", "value"), "timeline": ("label",)}
@@ -42,6 +48,8 @@ def parts(spec):
         return [spec["left"], spec["right"]]
     if spec["type"] == "person":
         return [spec] if spec.get("say") else []
+    if spec["type"] == "story":
+        return [m for m in spec.get("cast", []) if m.get("say")]
     return list(spec.get("items", []))
 
 
@@ -84,13 +92,46 @@ def _map_item(it, where):
         raise PackError(f"{where}: the first and last stop of a route need a name.")
 
 
-def validate(spec, where):
+def _one_of(value, allowed, what, where):
+    if value not in allowed:
+        raise PackError(f"{where}: unknown {what} \"{value}\" (use {', '.join(allowed)}).")
+
+
+def _story(spec, where):
+    _one_of(spec["place"], PLACES, "place", where)
+    _one_of(spec.get("time", "sunset"), TIMES, "time", where)
+    cast = spec.get("cast", [])
+    if not isinstance(cast, list) or not all(isinstance(m, dict) for m in cast):
+        raise PackError(f"{where}: \"cast\" must be a list like [{{\"who\": \"man\", \"do\": \"walk\"}}].")
+    if len(cast) > 3:
+        raise PackError(f"{where}: a story scene has room for at most 3 people, not {len(cast)}.")
+    for i, m in enumerate(cast, 1):
+        at = f"{where} person {i}"
+        extra = set(m) - {"who", "do", "mood", "holds", "say", "at", "face"}
+        if extra:
+            raise PackError(f"{at} doesn't use {', '.join(sorted(extra))}.")
+        if "who" not in m:
+            raise PackError(f"{at} needs \"who\" ({', '.join(WHO)}).")
+        _one_of(m["who"], WHO, "who", at)
+        _one_of(m.get("do", "stand"), ACTIONS, "do", at)
+        _one_of(m.get("mood", "happy"), MOODS, "mood", at)
+        _one_of(m.get("face", "left"), ("left", "right"), "face", at)
+        if "holds" in m:
+            _icon(m["holds"], at)
+        if "say" in m and (not isinstance(m["say"], str) or not m["say"].strip()):
+            raise PackError(f"{at}: \"say\" must be some words.")
+        if "at" in m and "say" not in m:
+            raise PackError(f"{at}: \"at\" needs \"say\" (it is when they speak).")
+
+
+def validate(spec, where, style="classic"):
     """
     Checks one "anim" entry and raises a plain-language PackError naming the problem.
 
     Parameters:
     spec (dict): The "anim" value of a scene in story.json.
     where (str): How to name the scene in messages, e.g. "Scene 4".
+    style (str): The story's style; some things only exist in "bold".
     """
     if not isinstance(spec, dict) or "type" not in spec:
         raise PackError(f"{where}: \"anim\" needs a \"type\" ({', '.join(TYPES)}).")
@@ -104,6 +145,13 @@ def validate(spec, where):
     extra = set(spec) - set(need) - set(opt) - {"type"}
     if extra:
         raise PackError(f"{where}: \"{kind}\" doesn't use {', '.join(sorted(extra))}.")
+    if style != "bold" and (kind == "story" or "who" in spec):
+        what = "a \"story\" animation" if kind == "story" else "\"who\""
+        raise PackError(f"{where}: {what} needs \"style\": \"bold\" at the top of story.json.")
+    if kind == "story":
+        _story(spec, where)
+    if "who" in spec:
+        _one_of(spec["who"], WHO, "who", where)
     if spec.get("bg", "sky") not in BGS:
         raise PackError(f"{where}: unknown bg \"{spec['bg']}\" (use {', '.join(BGS)}).")
     if kind == "person" and spec.get("mood", "happy") not in MOODS:
