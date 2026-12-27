@@ -32,7 +32,7 @@ def test_motion_covers_frame_and_zooms():
 
 
 def test_music_repeats_and_fades():
-    story = SimpleNamespace(music=[SimpleNamespace(track="T", artist="Kevin MacLeod", chapters=[1], level=0.1)])
+    story = SimpleNamespace(music=[SimpleNamespace(track="T", artist="Kevin MacLeod", chapters=[1], level=0.1, lift=6)])
     lay = Layout({1: 0}, {1: 250}, 250, 300, [], [], [])
     lanes = audio.music_clips(story, lay, lambda name: ("t.mp3", 200))
     pieces = lanes[0]
