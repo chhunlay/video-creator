@@ -4,7 +4,7 @@ import math
 import cairo
 
 from . import draw as d
-from .spec import CARRIED
+from .spec import CARRIED, HELD
 
 
 def rgb(h):
@@ -80,6 +80,12 @@ PEOPLE["lady"] = dict(size=.95, head=1.0, coat=("#6fa8c9", "#4a7fa6", "#a9d6ea")
 PEOPLE["neanderthal"] = dict(size=.90, head=1.12, coat=("#8a5a3c", "#643c2c", "#b9825a"), far="#a8705a", leg=("#d99a7c", "#f0bb9c"),
                              skin=("#e0a184", "#b97a66", "#f6c4a6"), hair=("#7d3a1c", "#b86232"), shoe="#4a2a20", sole="#8a5a3c")
 PEOPLE["neanderthalwoman"] = dict(PEOPLE["neanderthal"], size=.86, hair=("#6b2f1c", "#a4552e"))
+PEOPLE["neighbor"] = dict(size=.95, head=1.02, coat=("#8f93a8", "#6b6e86", "#b9bdd0"), far="#3a3f5a", leg=("#4f5a7d", "#7c88ad"),
+                          skin=("#e8a87c", "#c98362", "#ffd0a6"), hair=("#3a2030", "#6a4052"), shoe="#6b4a38", sole="#c9a27a")
+PEOPLE["janitor"] = dict(size=.96, head=1.0, coat=("#9a7650", "#74553b", "#c49d72"), far="#2f3a52", leg=("#46557a", "#6f80a8"),
+                         skin=("#f0b795", "#cf907a", "#ffd9bd"), hair=("#d5d3de", "#f3f1f8"), shoe="#4a3428", sole="#a08468")
+PEOPLE["girl"] = dict(PEOPLE["child"], coat=("#ff7f9f", "#d9557f", "#ffb0c2"), far="#8a3f5f", leg=("#fff0d8", "#ffffff"),
+                      hair=("#2a1433", "#5a2f62"), shoe="#7a4fb0")
 NEANDERTHALS = ("neanderthal", "neanderthalwoman")
 FURS = ("#8a5a3c", "#643c2c", "#b9825a")         # base, shadow, light
 PALE = ("#c9b3c4", "#8f7a9c", "#e2d3da")        # what tired skin fades towards
@@ -300,6 +306,34 @@ def _hair_front(c, p, who, furs=False):
         c.rectangle(-60, -56, 120, 14)
         fill(c, "#ffc75f")
         c.restore()
+    elif who == "neighbor":                              # a knitted hat over short curls
+        for x, y, r in ((-44, 10, 14), (-50, -8, 15), (-44, -26, 15)):
+            d.circle(c, x, y, r)
+            fill(c, base)
+        solid(c, [(-62, -22), (-54, -78), (-4, -98), (46, -78), (56, -30), (0, -34)], ("#2f8f7a", "#1f6b64", "#5fc9a8"),
+              [(-34, 0)], [(26, -60)])
+        limb(c, [(-54, -30), (0, -38), (52, -34)], 17, "#ffc75f")
+        d.circle(c, -4, -98, 13)
+        fill(c, "#ffc75f")
+    elif who == "janitor":                               # a cap, white hair at the side and stubble
+        solid(c, [(-52, -30), (-26, -34), (-24, 12), (-44, 26), (-56, 6)], (base, base, lit), [(-90, 0)], [(-30, 0)])
+        blob(c, [(-20, 22), (14, 28), (52, 22), (50, 42), (22, 56), (-12, 48)])
+        fill(c, base, .75)
+        c.move_to(20, 33)
+        c.curve_to(27, 39, 38, 39, 45, 32)
+        d.stroke(c, rgb("#6b1f3a"), 5)
+        solid(c, [(-56, -30), (-50, -74), (0, -86), (46, -70), (52, -34)], ("#3f5f9a", "#2f4778", "#6f92d0"), [(-34, 0)], [(26, -60)])
+        blob(c, [(20, -42), (52, -46), (92, -32), (86, -22), (44, -28), (18, -28)])
+        fill(c, "#2f4778")
+        _glasses(c)
+    elif who == "girl":                                  # a fringe and two tails
+        for x, y in ((-60, 6), (-50, 30)):
+            d.circle(c, x, y, 21)
+            fill(c, base)
+        solid(c, [(-54, 8), (-62, -46), (-20, -82), (30, -78), (58, -46), (46, -30), (4, -38), (-24, -24), (-32, 12)],
+              (base, base, lit), [(-90, 0)], [(12, -60)])
+        d.circle(c, -54, -12, 11)
+        fill(c, "#ffd45c")
     elif who == "man":
         solid(c, [(-54, 6), (-62, -50), (-20, -84), (34, -80), (60, -52), (40, -40), (0, -44), (-24, -30), (-30, 8)],
               (base, base, lit), [(-90, 0)], [(12, -60)])
@@ -435,8 +469,8 @@ def character(c, x, y, s, who, t, do="stand", mood="happy", holds=None, left=Fal
     c.save()
     c.translate(0, hip)
     c.rotate(.05 if do == "walk" else (.03 * math.sin(t * 2.4) if do == "talk" else 0))
-    hem = 26 if do == "sit" else 58 if furs else {"woman": 72, "scholar": 118, "lady": 150}.get(who, 26)          # robes and dresses are long
-    wide = {"woman": 74, "scholar": 76, "lady": 88}.get(who, 66)
+    hem = 26 if do == "sit" else 58 if furs else {"woman": 72, "scholar": 118, "lady": 150, "girl": 60}.get(who, 26)          # robes and dresses are long
+    wide = {"woman": 74, "scholar": 76, "lady": 88, "girl": 78}.get(who, 66)
     b = breathe * .6 + slump
     coat = [(-44, -160 + b), (34, -162 + b), (56, -90), (wide, hem), (0, hem + 12), (-wide - 4, hem), (-62, -90)]
     solid(c, coat, p["coat"], [(-20, -150), (-34, -50), (-32, 90)], [(30, -150), (46, -50), (50, 90)])
@@ -446,6 +480,27 @@ def character(c, x, y, s, who, t, do="stand", mood="happy", holds=None, left=Fal
         for i in range(3):
             d.circle(c, 18 + i * 3, -108 + i * 40, 5.5)
             fill(c, "#ffd27a")
+    elif who == "neighbor":                              # an old jacket: a button is missing, a patch on the pocket
+        limb(c, [(24, -156), (34, -60), (34, hem)], 5, p["coat"][1])
+        for y in (-122, -34):
+            d.circle(c, 20, y, 6)
+            fill(c, "#3a3f5a")
+        limb(c, [(18, -82), (24, -72)], 3, "#e8e6f7")    # only the thread is left
+        d.rrect(c, -30, -46, 40, 40, 5)
+        fill(c, "#b5836a")
+        for x, y in ((-30, -46), (10, -46), (-30, -6), (10, -6)):
+            limb(c, [(x - 5, y), (x + 5, y)], 4, "#fff0d8")
+    elif who == "janitor":                               # held together by safety pins
+        limb(c, [(22, -158), (32, -60), (30, hem)], 5, p["coat"][1])
+        for y in (-128, -84, -40):
+            limb(c, [(12, y), (38, y + 4)], 5, "#e8ecff")
+            d.circle(c, 38, y + 4, 6)
+            fill(c, "#aeb6d8")
+    elif who == "girl":                                  # a dress and the straps of a school bag
+        solid(c, [(-74, -150 + b), (-34, -156 + b), (-30, -60), (-70, -54)], ("#5f8ae8", "#3f62b8", "#8fb4ff"), [(-60, 0)], [(-40, 0)])
+        limb(c, [(-34, -150), (-18, -112), (-32, -72)], 9, "#3f62b8")
+        d.circle(c, 22, -120, 7)
+        fill(c, "#ffffff")
     elif who == "man":
         blob(c, [(-6, -166), (34, -166), (40, -128), (22, -104), (2, -128)])
         fill(c, "#fff0d8")
@@ -534,10 +589,17 @@ def character(c, x, y, s, who, t, do="stand", mood="happy", holds=None, left=Fal
         c.translate(ix, iy)
         if left:
             c.scale(-1, 1)          # keep the thing itself the right way round
-        d.circle(c, 0, 0, 70)
-        fill(c, "#ffffff", .16)
-        from .parts import icon                    # parts builds on this module
-        icon(c, holds, 0, 0, 118, 1, .04 * math.sin(t * 3))
+        if holds in HELD:
+            from .things import THINGS             # things builds on this module
+            tall = holds == "broom"
+            c.translate(0, -30 if tall else -14)
+            c.scale(*((.62, .62) if tall else (.24, .24)))
+            THINGS[holds](c, t)
+        else:
+            d.circle(c, 0, 0, 70)
+            fill(c, "#ffffff", .16)
+            from .parts import icon                # parts builds on this module
+            icon(c, holds, 0, 0, 118, 1, .04 * math.sin(t * 3))
         c.restore()
     _arm(c, (6, shoulder), near_up, near_fore, bare, True)
     c.restore()
