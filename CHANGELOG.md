@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.19.0 - 2026-12-27
+
+### Added
+- Five more places for `story` scenes: bedroom, lab (sleep lab), studio (a radio booth of glass in a big city), ice
+  (Antarctica with penguins that nod off) and mind (inside somebody's head).
+- `"time": "aurora"` also works in the bedroom and on the ice.
+
 ## 0.18.0 - 2026-12-27
 
 ### Added
