@@ -9,7 +9,7 @@ from .cast import PALE, PEOPLE, blob, d_mix, fill, rgb
 
 INK, MOUTH = "#1b0b33", "#6b1f3a"
 SHIRT = {"man": "#fff0d8", "woman": "#fff0d8", "child": "#ffffff", "elder": "#ffb03a", "teen": "#ffffff", "host": "#ffffff",
-         "scientist": "#8fc0ee"}
+         "scientist": "#8fc0ee", "scholar": "#fff0d8", "lady": "#fff0d8"}
 TIE = {"host": "#e23d52", "scientist": "#3a3560"}
 # mood: (inner end of the brow, outer end, height of the brows, bend of the mouth, its half width)
 MOODS = {"calm": (0, 0, -54, 3, 22), "happy": (-4, 2, -58, 20, 30), "sad": (-13, 9, -56, -12, 22),
@@ -117,6 +117,11 @@ def _hair_behind(c, who, hair, tired):
         fill(c, base)
         d.circle(c, 14, -190, 34)
         fill(c, hair[1])
+    if who == "lady":                                           # curls beside the cheeks
+        for q in (-1, 1):
+            for y, r in ((10, 30), (52, 26), (88, 21)):
+                d.circle(c, q * 134, y, r)
+                fill(c, base if y != 52 else d_mix(*hair, .3))
     if who == "scientist":
         for q in (-1, 1):
             squircle(c, q * 112, -24, 34, 52)
@@ -155,6 +160,13 @@ def _hairline(c, who, hair):
         c.line_to(120, -60)
         c.curve_to(60, -96, -50, -96, -104, -50)
         c.line_to(-116, 0)
+    elif who == "lady":                                         # a middle parting
+        c.line_to(134, 10)
+        c.curve_to(118, -50, 60, -84, 0, -116)
+        c.curve_to(-60, -84, -118, -50, -134, 10)
+    elif who == "scholar":
+        c.line_to(124, -40)
+        c.curve_to(70, -86, -70, -86, -124, -40)
     elif who == "host":
         c.line_to(120, -40)
         c.curve_to(90, -92, 10, -104, -56, -84)
@@ -180,6 +192,18 @@ def _hair_top(c, who, hair, in_bed):
         blob(c, shape)
         across(c, -120, 140, (0, hair[0]), (.5, hair[0]), (1, hair[1] if who != "host" else d_mix(*hair, .4)))
         c.fill()
+    if who == "scholar":                                        # short curls
+        for i in range(9):
+            a = math.pi * (1.04 + i * .115)
+            d.circle(c, 122 * math.cos(a), -46 + 104 * math.sin(a), 34)
+            fill(c, hair[0] if i < 6 else d_mix(*hair, .45))
+    if who == "lady":
+        blob(c, [(-134, -30), (-120, -140), (0, -172), (120, -140), (134, -30), (90, -96), (0, -128), (-90, -96)])
+        across(c, -120, 140, (0, hair[0]), (.5, hair[0]), (1, hair[1]))
+        c.fill()
+        c.move_to(0, -150)
+        c.line_to(0, -112)
+        d.stroke(c, rgb(d_mix(hair[0], "#000000", .3)), 5)
     if who == "elder" and not in_bed:                           # the hat
         blob(c, [(-104, -96), (-92, -206), (0, -222), (92, -206), (104, -96), (0, -84)])
         across(c, -110, 110, (0, "#7b2d6b"), (.4, "#a63d78"), (1, "#e0608a"))
@@ -260,6 +284,10 @@ def head(c, x, y, s, who, mood="calm", tired=0, look=(0, 0), closed=0.0, tilt=0.
     if who == "elder":                                          # beard and moustache
         blob(c, [(-126, 30), (-96, 62), (0, 58), (96, 62), (126, 30), (104, 150), (0, 214), (-104, 150)])
         across(c, -120, 120, (0, hair[1]), (.4, hair[0]), (1, hair[0]))
+        c.fill()
+    if who == "scholar":                                        # a short beard
+        blob(c, [(-128, 24), (-88, 66), (0, 60), (88, 66), (128, 24), (108, 130), (0, 178), (-108, 130)])
+        across(c, -120, 120, (0, hair[0]), (.6, hair[0]), (1, hair[1]))
         c.fill()
     if mood == "surprised":
         squircle(c, 0, 90, 24, 27)

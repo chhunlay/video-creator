@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.23.0 - 2026-12-27
+
+### Added
+- Three skies for `story` scenes: `dark` (no Sun and no Moon, thousands of stars), `frozen` (the same under snow and ice) and
+  `dim` (a weak Sun behind ash).
+- `"lights": false`: a power cut in home, bedroom or street.
+- Two places: `oldcity` and `valley`. The seabed can be `dark`: hot springs and tube worms, no light from above.
+- Two people from history, from the side and the front: `scholar` and `lady`.
+- 20 moving things for `idea` and `split`: bigsun, blacksun, orbit, earth, iceworld, jupiter, bee, rooster, sandwich, tomato, soup,
+  snowflake, wheat, snowwheat, cablecar, mirrors, volcano, worms, monster, breakfast.
+
+### Fixed
+- `ytvc check` failed on a scene shorter than a second.
+
 ## 0.22.0 - 2026-12-27
 
 ### Added

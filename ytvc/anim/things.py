@@ -2,6 +2,8 @@
 import math
 import random
 
+import cairo
+
 from . import draw as d
 from . import parts
 from .cast import blob, d_mix, fill, limb, rgb, solid
@@ -393,8 +395,471 @@ def ball(c, t):
     c.restore()
 
 
+# ------------------------------------------------------------------ the Sun, the Earth and what lives on it
+def _rays(c, t, r0, r1, col, n=14):
+    for i in range(n):
+        a = i * 2 * math.pi / n + t * .15
+        k = 1 + .08 * math.sin(t * 3 + i * 2)
+        w = math.pi / n * .55
+        d.poly(c, [(r0 * math.cos(a - w), r0 * math.sin(a - w)), (r1 * k * math.cos(a), r1 * k * math.sin(a)), (r0 * math.cos(a + w), r0 * math.sin(a + w))])
+        fill(c, col)
+
+
+def bigsun(c, t):
+    parts.glow(c, 0, 0, 340, "#ffd45c", .8)
+    _rays(c, t, 150, 226, "#ffb03a")
+    for r, col in ((148, "#ffc63d"), (124, "#ffd96a"), (96, "#ffe99a")):
+        d.circle(c, 0, 0, r + 2 * math.sin(t * 2))
+        fill(c, col)
+
+
+def blacksun(c, t):
+    """The place where the Sun was."""
+    parts.glow(c, 0, 0, 330, "#ff5a3d", .30 + .06 * math.sin(t * 1.5))
+    for r, a in ((182, .16), (170, .3), (160, .8)):
+        d.circle(c, 0, 0, r + 2 * math.sin(t * 1.7))
+        fill(c, "#ff9d3c", a)
+    d.circle(c, 0, 0, 153)
+    fill(c, "#07030f")
+
+
+def _globe(c, x, y, r, t, sea="#2f7fd8", land="#4fc06a", lit="#7fc0ff"):
+    c.save()
+    c.translate(x, y)
+    d.circle(c, 0, 0, r)
+    fill(c, sea)
+    d.circle(c, 0, 0, r)
+    c.clip()
+    d.circle(c, r * .25, -r * .2, r * .86)
+    fill(c, lit, .35)
+    for i in range(2):
+        q = ((t * .10 + i) % 2 - 1) * 2 * r
+        for pts in ([(-.5, -.7), (.1, -.8), (.2, -.4), (-.1, -.1), (-.35, -.2), (-.6, -.4)], [(-.1, .0), (.25, .1), (.2, .5), (.0, .85), (-.15, .4)],
+                    [(.65, -.5), (1.1, -.6), (1.3, -.1), (1.0, .3), (.8, .55), (.7, .1)]):
+            blob(c, [(q + a * r, b * r) for a, b in pts])
+            fill(c, land)
+    c.restore()
+
+
+def earth(c, t):
+    """The Earth on its own in the dark, its cities still lit."""
+    parts.glow(c, 0, 0, 330, "#3f8bff", .4)
+    _globe(c, 0, 0, 186, t, "#12306e", "#1f4f5a", "#2f5fb0")
+    for i in range(34):
+        rnd = random.Random(i)
+        a, r = rnd.uniform(0, 6.3), 165 * math.sqrt(rnd.random())
+        d.circle(c, r * math.cos(a), r * math.sin(a), rnd.uniform(2, 4.5))
+        fill(c, "#ffd98a", .6 + .4 * math.sin(t * 3 + i))
+    d.circle(c, 0, 0, 186)
+    d.stroke(c, rgb("#7fc0ff"), 5, .7)
+
+
+def iceworld(c, t):
+    parts.glow(c, 0, 0, 330, "#a9d6ff", .35)
+    _globe(c, 0, 0, 186, t * .4, "#c3dbfa", "#eef6ff", "#ffffff")
+    for pts in ([(-150, -60), (-90, -30), (-60, 30), (0, 44), (40, 110)], [(-60, 30), (-90, 90), (-80, 140)], [(0, 44), (70, 10), (150, 30)],
+                [(70, 10), (80, -70), (40, -130)]):
+        limb(c, pts, 5, "#7fa3da")
+
+
+def orbit(c, t):
+    """The Earth on a string around the Sun; then the Sun is gone, and it flies straight on."""
+    cut, r = 2.6, 165
+    a = min(t, cut) * 1.5 - 1.2
+    x, y = r * math.cos(a), r * math.sin(a)
+    if t < cut:
+        d.circle(c, 0, 0, r)
+        c.set_dash([10, 14])
+        d.stroke(c, rgb("#ffffff"), 4, .35)
+        c.set_dash([])
+        limb(c, [(0, 0), (x, y)], 5, "#fff0d8")
+        parts.glow(c, 0, 0, 170, "#ffd45c", .8)
+        d.circle(c, 0, 0, 80)
+        fill(c, "#ffd45c")
+    else:
+        go = min((t - cut) * 45, 110)
+        d.circle(c, 0, 0, 80)
+        c.set_dash([8, 12])
+        d.stroke(c, rgb("#ffffff"), 4, .4)
+        c.set_dash([])
+        sx, sy = x, y
+        x, y = x - math.sin(a) * go, y + math.cos(a) * go
+        limb(c, [(sx, sy), (x, y)], 5, "#fff0d8")
+    parts.glow(c, x, y, 90, "#3f8bff", .5)
+    _globe(c, x, y, 52, t * 3)
+
+
+def jupiter(c, t):
+    parts.glow(c, 0, 0, 330, "#ffb066", .35)
+    d.circle(c, 0, 0, 180)
+    fill(c, "#e8b48a")
+    c.save()
+    d.circle(c, 0, 0, 180)
+    c.clip()
+    for i, (y, h, col) in enumerate(((-150, 34, "#c98a62"), (-92, 26, "#fff0d8"), (-52, 44, "#b86f4f"), (10, 30, "#ffe0b8"), (56, 40, "#c98a62"), (116, 26, "#fff0d8"))):
+        c.move_to(-190, y)
+        for x in range(-190, 200, 14):
+            c.line_to(x, y + 5 * math.sin(x / 30 + t * (1 + i % 3 * .4) + i))
+        for x in range(190, -200, -14):
+            c.line_to(x, y + h + 5 * math.sin(x / 34 + t + i * 2))
+        c.close_path()
+        fill(c, col)
+    c.save()
+    c.translate(60 + 8 * math.sin(t * .5), 76)
+    c.scale(1.7, 1)
+    d.circle(c, 0, 0, 25)
+    c.restore()
+    fill(c, "#e4572e")
+    d.circle(c, -80, 60, 260)
+    c.restore()
+    c.new_path()
+
+
+def bee(c, t):
+    c.save()
+    c.translate(0, 12 * math.sin(t * 3))
+    for q, a in ((-1, -.5), (1, .35)):
+        c.save()
+        c.translate(4 + q * 26, -66)
+        c.rotate(a + .22 * math.sin(t * 38))
+        blob(c, [(-34, 0), (-60, -96), (0, -140), (60, -96), (34, 0)])
+        fill(c, "#d8f0ff", .8)
+        c.restore()
+    d.poly(c, [(-140, 6), (-196, 24), (-140, 40)])
+    fill(c, "#2a1433")
+    body = [(-160, 20), (-110, -76), (40, -84), (124, -40), (124, 60), (40, 100), (-110, 96)]
+    blob(c, body)
+    fill(c, "#ffc63d")
+    c.save()
+    blob(c, body)
+    c.clip()
+    for x in (-116, -46, 24):
+        c.rectangle(x, -100, 34, 220)
+        fill(c, "#2a1433")
+    c.restore()
+    d.circle(c, 126, 4, 62)
+    fill(c, "#2a1433")
+    d.circle(c, 146, -8, 19)
+    fill(c, "#ffffff")
+    d.circle(c, 151, -7, 9)
+    fill(c, INK)
+    for q in (0, 1):
+        c.move_to(130 + q * 26, -50)
+        c.curve_to(136 + q * 28, -90, 160 + q * 24, -100, 176 + q * 18, -96)
+        d.stroke(c, rgb("#2a1433"), 8)
+    c.restore()
+
+
+def rooster(c, t):
+    """A rooster that waits for the morning, and looks up now and then."""
+    tail = 6 * math.sin(t * 1.4)
+    for i, col in enumerate(("#14606a", "#1f8f86", "#2f5fb0")):
+        c.move_to(-70, 30)
+        c.curve_to(-150 - i * 16, -40 - i * 40 + tail, -210 + i * 14, -110 - i * 30 + tail, -160 + i * 38, -176 + i * 6 + tail)
+        c.curve_to(-150 + i * 30, -90, -100 + i * 10, -40, -20, 40)
+        c.close_path()
+        fill(c, col)
+    for x in (-10, 34):
+        limb(c, [(x, 120), (x, 196), (x + 30, 196)], 11, "#ffb03a")
+    solid(c, [(-110, 10), (-20, -10), (60, -70), (110, 0), (80, 110), (-20, 146), (-100, 100)], ("#c9553f", "#9c3a42", "#ff8a5c"), [(-60, 0)], [(70, 0)])
+    c.save()
+    c.translate(76, -56)
+    c.rotate(-.22 * max(0, math.sin(t * .9)))
+    blob(c, [(-44, 40), (-30, -60), (6, -112), (52, -90), (46, 40)])
+    fill(c, "#ffb03a")
+    for x, y, r in ((-6, -114, 20), (18, -128, 22), (42, -116, 18)):
+        d.circle(c, x, y, r)
+        fill(c, "#e23d52")
+    d.poly(c, [(46, -92), (98, -76), (48, -62)])
+    fill(c, "#ffd96a")
+    blob(c, [(38, -62), (62, -60), (56, -22), (40, -26)])
+    fill(c, "#e23d52")
+    d.circle(c, 24, -84, 13)
+    fill(c, "#ffffff")
+    d.circle(c, 28, -85, 6.5)
+    fill(c, INK)
+    c.restore()
+
+
+def sandwich(c, t):
+    c.push_group()                                               # so the bite cuts only the sandwich
+    c.save()
+    c.rotate(.04 * math.sin(t * 1.6))
+    for y, h, col, w in ((96, 50, "#e0a060", 190), (70, 30, "#ffd45c", 200), (44, 30, "#e23d52", 186), (18, 34, "#4fc06a", 206)):
+        d.rrect(c, -w, y, 2 * w, h, 15)
+        fill(c, col)
+    blob(c, [(-206, 34), (-200, -90), (-60, -132), (60, -132), (200, -90), (206, 34)])
+    fill(c, "#f0b873")
+    for i in range(9):
+        r = random.Random(i)
+        c.save()
+        c.translate(r.uniform(-130, 130), r.uniform(-86, -30))
+        c.rotate(r.uniform(0, 3))
+        c.scale(1, .5)
+        d.circle(c, 0, 0, 9)
+        c.restore()
+        fill(c, "#fff0d8")
+    d.circle(c, 196, 26, 50)                                     # one bite taken
+    c.set_operator(cairo.OPERATOR_DEST_OUT)
+    c.fill()
+    c.set_operator(cairo.OPERATOR_OVER)
+    c.restore()
+    c.pop_group_to_source()
+    c.paint()
+
+
+def tomato(c, t):
+    """A tomato plant under a small lamp."""
+    limb(c, [(0, 190), (0, -60)], 14, "#3b9a5a")
+    for x, y, q in ((0, 90, -1), (0, 30, 1), (0, -30, -1), (0, -56, 1)):
+        c.save()
+        c.translate(x, y)
+        c.rotate(q * (1.0 + .05 * math.sin(t * 1.5 + y)))
+        blob(c, [(-14, 0), (-34, -56), (0, -118), (34, -56), (14, 0)])
+        fill(c, "#4fc06a" if q > 0 else "#2f8f5a")
+        c.restore()
+    for x, y, r in ((-62, 96, 36), (58, 70, 40), (-34, 20, 28)):
+        d.circle(c, x, y, r)
+        fill(c, "#e23d52")
+        d.circle(c, x + r * .3, y - r * .3, r * .3)
+        fill(c, "#ff9fa8")
+    k = .75 + .25 * math.sin(t * 9) * math.sin(t * 2.3)
+    limb(c, [(150, 190), (150, -150), (60, -186)], 12, "#b9a9f0")
+    parts.glow(c, 40, -140, 210, "#ffe27a", .8 * k)
+    d.poly(c, [(22, -204), (78, -190), (84, -138), (-20, -150)])
+    fill(c, "#ffc63d")
+    d.circle(c, 32, -142, 17)
+    fill(c, "#fff6c8")
+
+
+def soup(c, t):
+    for i, x in enumerate((-60, 0, 60)):
+        sway = 20 * math.sin(t * 1.8 + i)
+        c.move_to(x, -70)
+        c.curve_to(x - 26 + sway, -110, x + 26 - sway, -150, x + sway * .3, -196)
+        d.stroke(c, rgb(WHITE), 13, .5)
+    for q in (-1, 1):
+        d.circle(c, q * 176, 40, 30)
+        d.stroke(c, rgb("#8f3040"), 15)
+    solid(c, [(-170, -30), (170, -30), (176, 100), (130, 170), (-130, 170), (-176, 100)], ("#e23d52", "#b23a48", "#ff8a8f"), [(-110, 0)], [(110, 0)])
+    c.save()
+    c.translate(0, -26)
+    c.scale(1, .22)
+    d.circle(c, 0, 0, 166)
+    c.restore()
+    fill(c, "#ffb03a")
+    for x, col in ((-70, "#4fc06a"), (10, "#fff0d8"), (80, "#e4572e")):
+        d.circle(c, x + 5 * math.sin(t + x), -28, 13)
+        fill(c, col)
+
+
+def snowflake(c, t):
+    parts.glow(c, 0, 0, 300, "#a9d6ff", .4)
+    c.save()
+    c.rotate(t * .12)
+    for i in range(6):
+        c.save()
+        c.rotate(i * math.pi / 3)
+        limb(c, [(0, 0), (0, -205)], 16, "#e6f4ff")
+        for y, ln in ((-80, 44), (-140, 34)):
+            for q in (-1, 1):
+                limb(c, [(0, y), (q * ln, y - ln * .8)], 12, "#bfe0ff")
+        c.restore()
+    c.restore()
+
+
+def wheat(c, t, snow=False):
+    for i, x in enumerate((-120, -60, 0, 60, 120)):
+        c.save()
+        c.translate(x, 190)
+        c.rotate((x / 700) + .07 * math.sin(t * 1.1 + i) + .10)
+        ln = 250 + 40 * (i % 2)
+        limb(c, [(0, 0), (0, -ln)], 9, "#d49a3a")
+        for j in range(6):
+            for q in (-1, 1):
+                c.save()
+                c.translate(q * 11, -ln + j * 24)
+                c.rotate(q * .5)
+                c.scale(.5, 1)
+                d.circle(c, 0, 0, 20)
+                c.restore()
+                fill(c, "#ffc63d" if q > 0 else "#e0a02e")
+        d.circle(c, 0, -ln - 14, 17 if snow else 11)
+        fill(c, "#f2f7ff" if snow else "#ffc63d")
+        c.restore()
+    blob(c, [(-220, 200), (-180, 146), (-60, 166), (60, 142), (180, 160), (220, 200)])
+    fill(c, "#f2f7ff" if snow else "#8a4b3a")
+
+
+def snowwheat(c, t):
+    """The same wheat, dying under snow."""
+    wheat(c, t, True)
+
+
+def cablecar(c, t):
+    """A cabin with people, on its way up to the light."""
+    limb(c, [(-240, -100), (240, -200)], 9, "#fff0d8")
+    k = 14 * math.sin(t * .8)
+    c.save()
+    c.translate(k * 2, -k * .4)
+    d.circle(c, 0, -152, 17)
+    fill(c, "#5a4fa8")
+    limb(c, [(0, -150), (0, -60)], 13, "#8f86d8")
+    c.rotate(.03 * math.sin(t * 1.6))
+    d.rrect(c, -150, -66, 300, 220, 34)
+    fill(c, "#e23d52")
+    d.rrect(c, -150, 74, 300, 80, 30)
+    fill(c, "#b23a48")
+    for x in (-126, -36, 54):
+        d.rrect(c, x, -40, 74, 100, 12)
+        fill(c, "#bfe6ff")
+    for x, skin, hat in ((-89, "#c9764f", "#3a241c"), (1, "#f0a584", "#8a3f22"), (91, "#ffcfb0", "#c8365a")):
+        d.circle(c, x, 30, 24)
+        fill(c, skin)
+        c.arc(x, 24, 25, math.pi, 2 * math.pi)
+        c.close_path()
+        fill(c, hat)
+        c.rectangle(x - 37, 54, 74, 8)
+        fill(c, "#b23a48")
+    c.restore()
+
+
+def mirrors(c, t):
+    """A mirror that follows the Sun and sends its light down."""
+    turn = -.35 + .06 * math.sin(t * .7)
+    parts.glow(c, -160, -170, 130, "#ffd45c", .9)
+    d.circle(c, -160, -165, 34)
+    fill(c, "#ffd45c")
+    for a, b, k in (((-160, -165), (40, -40), .5), ((40, -40), (-150, 190), .65)):
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        n = math.hypot(dx, dy)
+        w0, w1 = (18, 80) if k < .6 else (80, 60)
+        d.poly(c, [(a[0] - dy / n * w0, a[1] + dx / n * w0), (b[0] - dy / n * w1, b[1] + dx / n * w1),
+                   (b[0] + dy / n * w1, b[1] - dx / n * w1), (a[0] + dy / n * w0, a[1] - dx / n * w0)])
+        fill(c, "#fff3b0", k * (.75 + .1 * math.sin(t * 2)))
+    limb(c, [(60, -30), (120, 190)], 20, "#5a4fa8")
+    limb(c, [(70, 190), (170, 190)], 18, "#3a3278")
+    c.save()
+    c.translate(48, -44)
+    c.rotate(turn + 1.15)
+    d.rrect(c, -128, -17, 256, 34, 10)
+    fill(c, "#3a3278")
+    d.rrect(c, -120, 3, 240, 16, 7)
+    fill(c, "#fffbe0")
+    c.restore()
+
+
+def volcano(c, t):
+    for i in range(16):
+        k = (t * .28 + i / 16) % 1
+        r = random.Random(i)
+        x, y, s = r.uniform(-1, 1) * (20 + 130 * k), -70 - 105 * k, 24 + 40 * k
+        d.circle(c, x, y, s)
+        fill(c, ("#6b5f7a", "#857a94", "#554a66")[i % 3], .9 * (1 - k * .6))
+    parts.glow(c, 0, -60, 170, "#ff5a3d", .7 + .2 * math.sin(t * 7))
+    for i in range(9):
+        k = (t * .8 + i / 9) % 1
+        a = (i - 4) * .2
+        d.circle(c, 170 * k * math.sin(a) * 1.6, -70 - 190 * k + 170 * k * k, 9 * (1 - k * .5))
+        fill(c, "#ffb03a")
+    solid(c, [(-60, -66), (60, -66), (110, 40), (216, 190), (-216, 190), (-110, 40)], ("#5a3a6e", "#432a58", "#7d5596"), [(-60, 0)], [(50, 0)])
+    for x, ln in ((-24, 120), (8, 190), (34, 90)):
+        c.move_to(x, -52)
+        c.curve_to(x - 8, -10, x + 22, 20, x + 8 + x * .3, -52 + ln)
+        d.stroke(c, rgb("#ff6a3d"), 17)
+        c.move_to(x, -52)
+        c.curve_to(x - 8, -10, x + 22, 20, x + 8 + x * .3, -52 + ln)
+        d.stroke(c, rgb("#ffc63d"), 6)
+
+
+def worms(c, t):
+    """Tube worms around a hot spring at the bottom of the sea."""
+    for i in range(12):
+        k = (t * .3 + i / 12) % 1
+        r = random.Random(i)
+        d.circle(c, 96 + r.uniform(-1, 1) * (12 + 46 * k), -30 - 150 * k, 14 + 22 * k)
+        fill(c, "#2a2350", .75 * (1 - k))
+    solid(c, [(60, -30), (130, -30), (150, 90), (186, 196), (10, 196), (44, 90)], ("#7a4a5c", "#5a3448", "#a56a76"), [(56, 0)], [(130, 0)])
+    parts.glow(c, 96, -30, 90, "#ff8a3d", .7)
+    for i, (x, ln) in enumerate(((-186, 170), (-146, 250), (-102, 200), (-62, 285), (-18, 190), (26, 130))):
+        sway = 13 * math.sin(t * 1.2 + i * .9)
+        c.move_to(x, 196)
+        c.curve_to(x, 196 - ln * .4, x + sway * .4, 196 - ln * .7, x + sway, 196 - ln)
+        d.stroke(c, rgb("#f2ecff" if i % 2 else "#d9cff2"), 25)
+        out = .8 + .2 * math.sin(t * 1.7 + i * 2)
+        blob(c, [(x + sway - 17, 200 - ln), (x + sway - 24, 170 - ln), (x + sway, 200 - ln - 74 * out), (x + sway + 24, 170 - ln), (x + sway + 17, 200 - ln)])
+        fill(c, "#ff3f55")
+
+
+def monster(c, t):
+    """Mary's monster, closer to her book than to the films: long black hair, yellow skin, watery eyes, and a little lost."""
+    c.save()
+    c.rotate(.04 * math.sin(t))
+    parts.glow(c, 0, 0, 310, "#b48aff", .3)
+    sway = 6 * math.sin(t * 1.2)
+    blob(c, [(-120, -190), (120, -190), (190, -40), (176 + sway, 196), (96 + sway, 170), (-96 + sway, 170), (-176 + sway, 196), (-190, -40)])
+    fill(c, "#1c1430")
+    face = [(-118, -150), (118, -150), (136, 20), (92, 140), (0, 186), (-92, 140), (-136, 20)]
+    blob(c, face)
+    fill(c, "#d9c98a")
+    c.save()
+    blob(c, face)
+    c.clip()
+    c.rectangle(52, -200, 120, 420)
+    fill(c, "#ece0ab")
+    blob(c, [(-170, -210), (170, -210), (150, -40), (96, -112), (10, -146), (-70, -96), (-128, 10)])
+    fill(c, "#1c1430")
+    c.restore()
+    shut = 0 if t % 3.6 < .16 else 1
+    for q, r in ((-1, 34), (1, 28)):
+        squircle(c, q * 52, 0, r, max(3, r * shut), 2.2)
+        fill(c, "#fffdf0")
+        if shut:
+            d.circle(c, q * 52 + 8 * math.sin(t * .8), 5, 12)
+            fill(c, "#4a6f9c")
+            d.circle(c, q * 52 + 8 * math.sin(t * .8), 5, 6)
+            fill(c, INK)
+    limb(c, [(-24, -52), (-84, -38)], 13, "#1c1430")
+    limb(c, [(24, -50), (80, -34)], 13, "#1c1430")
+    c.move_to(-32, 106)
+    c.curve_to(-12, 96, 14, 96, 34, 108)
+    d.stroke(c, rgb("#5a3a3a"), 9)
+    x0, y0, x1, y1 = 66, 34, 112, 84                             # one seam down the cheek
+    limb(c, [(x0, y0), (x1, y1)], 6, "#8a7a4a")
+    for j in range(4):
+        x, y = x0 + (x1 - x0) * (j + .5) / 4, y0 + (y1 - y0) * (j + .5) / 4
+        limb(c, [(x + 10, y - 9), (x - 10, y + 9)], 5, "#8a7a4a")
+    c.restore()
+
+
+def breakfast(c, t):
+    c.save()
+    c.scale(1, .82)
+    d.circle(c, 0, 20, 220)
+    fill(c, "#ffffff")
+    d.circle(c, 0, 20, 176)
+    fill(c, "#e6e2f5")
+    c.restore()
+    blob(c, [(-150, 20), (-130, -70), (-40, -92), (30, -50), (20, 40), (-60, 84), (-130, 76)])
+    fill(c, "#fffdf6")
+    d.circle(c, -58, -6, 42)
+    fill(c, "#ffb93a")
+    d.circle(c, -48, -18, 12)
+    fill(c, "#ffe99a")
+    c.save()
+    c.translate(94, 24)
+    c.rotate(.25)
+    d.rrect(c, -62, -76, 124, 150, 34)
+    fill(c, "#c98a4a")
+    d.rrect(c, -48, -62, 96, 122, 24)
+    fill(c, "#f5cd8f")
+    c.restore()
+    parts.glow(c, -58, -6, 100, "#ffd45c", .25 + .15 * math.sin(t * 2))
+
+
 THINGS = {f.__name__: f for f in (brain, alarm, cells, hourglass, coffee, drink, keys, coat, dolphin, bird, penguin, virus, photos, maze,
-                                  wash, trophy, ball)}
+                                  wash, trophy, ball, bigsun, blacksun, orbit, earth, iceworld, jupiter, bee, rooster, sandwich, tomato, soup,
+                                  snowflake, wheat, snowwheat, cablecar, mirrors, volcano, worms, monster, breakfast)}
 
 
 def thing(c, name, x, y, r, t):

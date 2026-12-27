@@ -5,12 +5,13 @@ from ..errors import PackError
 
 BGS = ("sky", "plain", "city", "night")
 STYLES = ("classic", "bold")
-WHO = ("man", "woman", "child", "elder", "teen", "host", "scientist")
+WHO = ("man", "woman", "child", "elder", "teen", "host", "scientist", "scholar", "lady")
 ACTIONS = ("stand", "walk", "talk", "sit", "point", "wave")
 PLACES = ("home", "street", "shop", "office", "countryside", "ocean", "seabed", "space",
-          "bedroom", "lab", "studio", "ice", "mind")
+          "bedroom", "lab", "studio", "ice", "mind", "oldcity", "valley")
 TIMES = ("day", "sunset", "night")
-AURORA_PLACES = ("home", "street", "countryside", "ocean", "bedroom", "ice")      # where "time": "aurora" can be seen
+SKY_TIMES = ("aurora", "dark", "frozen", "dim")      # northern lights; no Sun and no Moon; the same under snow; a Sun behind ash
+SKY_PLACES = ("home", "street", "countryside", "ocean", "bedroom", "ice", "oldcity", "valley")      # where those can be seen
 POPS = {"day": ("text",), "number": ("value",), "word": ("text",), "name": ("text",)}      # kind -> what it needs
 POP_KEYS = {"day": {"text", "sub"}, "number": {"value", "prefix", "suffix", "sub", "side"}, "word": {"text", "sub", "side"},
             "name": {"text", "sub"}}
@@ -18,7 +19,9 @@ MOODS = ("happy", "sad", "think", "surprised", "angry")
 FACE_MOODS = MOODS + ("calm", "worried", "asleep")               # from the front there is room for more
 FACE_SHOTS = ("bust", "eyes", "bed", "burst")
 THINGS = ("brain", "alarm", "cells", "hourglass", "coffee", "drink", "keys", "coat", "dolphin", "bird", "penguin", "virus", "photos",
-          "maze", "wash", "trophy", "ball")                      # what an "idea" or "split" can show besides the icons
+          "maze", "wash", "trophy", "ball", "bigsun", "blacksun", "orbit", "earth", "iceworld", "jupiter", "bee", "rooster",
+          "sandwich", "tomato", "soup", "snowflake", "wheat", "snowwheat", "cablecar", "mirrors", "volcano", "worms", "monster", "breakfast")                      # what an "idea" or "split" can show besides the icons
+LAMP_PLACES = ("home", "bedroom", "street")      # where "lights": false can be a power cut
 BOLD_ONLY = ("story", "face", "idea", "split", "alone")
 COLOR_NAMES = ("blue", "red", "green", "yellow", "purple", "orange", "navy", "grey")
 ICON_NAMES = (
@@ -43,7 +46,7 @@ TYPES = {
     "place": (("icon",), ("title", "bg"), None, None),
     "map": (("items",), ("title", "bg", "focus"),
             ("country", "place", "route", "lat", "lon", "label", "color", "icon", "at"), (1, 8)),
-    "story": (("place",), ("time", "cast", "title", "view"), None, None),
+    "story": (("place",), ("time", "cast", "title", "view", "lights"), None, None),
     "face": (("who",), ("mood", "tired", "shot", "look", "side", "wear", "tone", "clock", "title"), None, None),
     "idea": (("thing",), ("label", "tone", "title"), None, None),
     "split": (("items",), ("title",), ("thing", "who", "mood", "tired", "wear", "tone", "label", "at"), (2, 3)),
@@ -180,10 +183,13 @@ def _one_of(value, allowed, what, where):
 
 def _story(spec, where):
     _one_of(spec["place"], PLACES, "place", where)
-    if spec.get("time") != "aurora":
-        _one_of(spec.get("time", "sunset"), TIMES, "time", where)
-    elif spec["place"] not in AURORA_PLACES:
-        raise PackError(f"{where}: an aurora can only be seen from {', '.join(AURORA_PLACES)}.")
+    time = spec.get("time", "sunset")
+    _one_of(time, TIMES + SKY_TIMES, "time", where)
+    places = SKY_PLACES + (("seabed",) if time == "dark" else ())
+    if time in SKY_TIMES and spec["place"] not in places:
+        raise PackError(f"{where}: \"time\": \"{time}\" can only be seen from {', '.join(places)}.")
+    if "lights" in spec and (not isinstance(spec["lights"], bool) or spec["place"] not in LAMP_PLACES):
+        raise PackError(f"{where}: \"lights\" must be true or false, and the place one of {', '.join(LAMP_PLACES)}.")
     cast = spec.get("cast", [])
     if not isinstance(cast, list) or not all(isinstance(m, dict) for m in cast):
         raise PackError(f"{where}: \"cast\" must be a list like [{{\"who\": \"man\", \"do\": \"walk\"}}].")

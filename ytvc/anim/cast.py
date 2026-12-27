@@ -72,6 +72,10 @@ PEOPLE = {
     "scientist": dict(size=.99, head=1.0, coat=("#e8e6f7", "#b3aed6", "#ffffff"), far="#3a3560", leg=("#544d85", "#8179bb"),
                       skin=("#b97850", "#935540", "#dba072"), hair=("#8d88ab", "#c3bfdc"), shoe="#2a1a3d", sole="#c9b8a0"),
 }
+PEOPLE["scholar"] = dict(size=.98, head=1.0, coat=("#8a5fc0", "#653f98", "#b793e6"), far="#4a2f6e", leg=("#5a3a86", "#7f5cb0"),
+                         skin=("#d99468", "#b37353", "#f5bd8f"), hair=("#3a241c", "#6a4632"), shoe="#5a3320", sole="#c98a62")
+PEOPLE["lady"] = dict(size=.95, head=1.0, coat=("#6fa8c9", "#4a7fa6", "#a9d6ea"), far="#2f4a6e", leg=("#3f6488", "#5f8ab0"),
+                      skin=("#f5c4a4", "#d99a86", "#ffe0c8"), hair=("#8a3f22", "#c46a38"), shoe="#3a2433", sole="#c9a080")
 PALE = ("#c9b3c4", "#8f7a9c", "#e2d3da")        # what tired skin fades towards
 HEIGHT = 520                      # of the man at scale 1, hat and hair included
 STEP = 5.2                        # walking pace, radians a second
@@ -204,6 +208,9 @@ def _face(c, p, who, mood, t, talking, tired=0):
         fill(c, p["hair"][0])
         blob(c, [(-20, 12), (4, 20), (6, 60), (-10, 62)])
         fill(c, p["hair"][1])
+    if who == "scholar":                                 # a short beard
+        blob(c, [(-22, 14), (14, 22), (54, 16), (54, 40), (24, 62), (-14, 54)])
+        fill(c, p["hair"][0])
     if who == "scientist":
         _glasses(c)
     mx, my = 32, 29
@@ -229,6 +236,13 @@ def _hair_back(c, p, who):
         d.circle(c, -44, -62, 25)
         fill(c, p["hair"][0])
         d.circle(c, -38, -68, 13)
+        fill(c, p["hair"][1])
+
+
+    if who == "lady":                                    # pinned up at the back
+        d.circle(c, -50, -30, 27)
+        fill(c, p["hair"][0])
+        d.circle(c, -46, -36, 14)
         fill(c, p["hair"][1])
 
 
@@ -264,6 +278,19 @@ def _hair_front(c, p, who):
         c.move_to(-34, -52)
         c.curve_to(-14, -64, 10, -66, 32, -60)
         d.stroke(c, rgb(lit), 4)
+    elif who == "scholar":                               # short curls
+        for x, y, r in ((-44, 0, 16), (-52, -22, 19), (-46, -46, 21), (-22, -60, 23), (8, -64, 22), (34, -56, 19), (48, -40, 13)):
+            d.circle(c, x, y, r)
+            fill(c, base)
+        for x, y, r in ((-14, -64, 9), (16, -68, 9), (38, -58, 7)):
+            d.circle(c, x, y, r)
+            fill(c, lit)
+    elif who == "lady":                                  # parted in the middle, curls at the cheek
+        solid(c, [(-52, 16), (-60, -40), (-24, -72), (24, -72), (54, -42), (44, -28), (8, -52), (-20, -30), (-32, 18)],
+              (base, base, lit), [(-90, 0)], [(10, -60)])
+        for x, y in ((-34, 12), (-32, 26)):
+            d.circle(c, x, y, 9)
+            fill(c, base)
     elif who == "scientist":                             # thin on top, bushy at the sides
         solid(c, [(-48, 22), (-72, 4), (-68, -46), (-30, -66), (16, -66), (30, -54), (-8, -48), (-26, -26), (-28, 18)],
               (base, base, lit), [(-90, 0)], [(-14, -60)])
@@ -329,8 +356,8 @@ def character(c, x, y, s, who, t, do="stand", mood="happy", holds=None, left=Fal
     c.save()
     c.translate(0, hip)
     c.rotate(.05 if do == "walk" else (.03 * math.sin(t * 2.4) if do == "talk" else 0))
-    hem = 72 if who == "woman" and do != "sit" else 26
-    wide = 74 if who == "woman" else 66
+    hem = 26 if do == "sit" else {"woman": 72, "scholar": 118, "lady": 150}.get(who, 26)          # robes and dresses are long
+    wide = {"woman": 74, "scholar": 76, "lady": 88}.get(who, 66)
     b = breathe * .6 + slump
     coat = [(-44, -160 + b), (34, -162 + b), (56, -90), (wide, hem), (0, hem + 12), (-wide - 4, hem), (-62, -90)]
     solid(c, coat, p["coat"], [(-20, -150), (-34, -50), (-32, 90)], [(30, -150), (46, -50), (50, 90)])
@@ -367,6 +394,23 @@ def character(c, x, y, s, who, t, do="stand", mood="happy", holds=None, left=Fal
             fill(c, p["coat"][1])
             limb(c, [(-8, -76), (-8, -54)], 5, "#ff5a5f")
             limb(c, [(2, -76), (2, -54)], 5, "#3f8bff")
+    elif who == "scholar":                               # a robe with a golden edge and a sash over the shoulder
+        c.save()
+        blob(c, coat)
+        c.clip()
+        limb(c, [(-44, -170), (62, -20)], 26, "#fff0d8")
+        c.rectangle(-100, hem - 26, 210, 14)
+        fill(c, "#ffd27a")
+        c.restore()
+    elif who == "lady":                                  # a high-waisted dress of 1816
+        c.save()
+        blob(c, coat)
+        c.clip()
+        c.rectangle(-90, -112, 190, 13)
+        fill(c, "#fff0d8")
+        c.restore()
+        blob(c, [(-10, -166), (36, -166), (38, -146), (14, -134), (-8, -146)])
+        fill(c, "#fff0d8")
     else:
         c.save()
         blob(c, coat)
