@@ -4,6 +4,7 @@ import math
 import cairo
 
 from . import draw as d
+from .spec import CARRIED
 
 
 def rgb(h):
@@ -76,6 +77,11 @@ PEOPLE["scholar"] = dict(size=.98, head=1.0, coat=("#8a5fc0", "#653f98", "#b793e
                          skin=("#d99468", "#b37353", "#f5bd8f"), hair=("#3a241c", "#6a4632"), shoe="#5a3320", sole="#c98a62")
 PEOPLE["lady"] = dict(size=.95, head=1.0, coat=("#6fa8c9", "#4a7fa6", "#a9d6ea"), far="#2f4a6e", leg=("#3f6488", "#5f8ab0"),
                       skin=("#f5c4a4", "#d99a86", "#ffe0c8"), hair=("#8a3f22", "#c46a38"), shoe="#3a2433", sole="#c9a080")
+PEOPLE["neanderthal"] = dict(size=.90, head=1.12, coat=("#8a5a3c", "#643c2c", "#b9825a"), far="#a8705a", leg=("#d99a7c", "#f0bb9c"),
+                             skin=("#e0a184", "#b97a66", "#f6c4a6"), hair=("#7d3a1c", "#b86232"), shoe="#4a2a20", sole="#8a5a3c")
+PEOPLE["neanderthalwoman"] = dict(PEOPLE["neanderthal"], size=.86, hair=("#6b2f1c", "#a4552e"))
+NEANDERTHALS = ("neanderthal", "neanderthalwoman")
+FURS = ("#8a5a3c", "#643c2c", "#b9825a")         # base, shadow, light
 PALE = ("#c9b3c4", "#8f7a9c", "#e2d3da")        # what tired skin fades towards
 HEIGHT = 520                      # of the man at scale 1, hat and hair included
 STEP = 5.2                        # walking pace, radians a second
@@ -246,9 +252,42 @@ def _hair_back(c, p, who):
         fill(c, p["hair"][1])
 
 
-def _hair_front(c, p, who):
+def _furs(c, p, coat, hem):
+    """Skins over one shoulder: a bare shoulder, a ragged hem, spots and a belt of leather."""
+    base, dark, lit = p["coat"]
+    c.save()
+    blob(c, coat)
+    c.clip()
+    d.poly(c, [(8, -180), (80, -180), (80, -92), (44, -112)])
+    fill(c, p["skin"][0])
+    limb(c, [(2, -176), (62, -96)], 13, lit)
+    for x, y, r in ((-22, -120, 9), (6, -92, 7), (-34, -72, 8), (28, -66, 8), (-8, 6, 10), (34, 16, 8), (-44, 22, 8)):
+        d.circle(c, x, y, r)
+        fill(c, dark, .8)
+    c.rectangle(-90, -44, 190, 14)
+    fill(c, "#3a2018")
+    c.restore()
+    for i in range(7):
+        x = -66 + i * 21
+        d.poly(c, [(x, hem - 8), (x + 22, hem - 8), (x + 10, hem + 22 + 6 * (i % 2))])
+        fill(c, dark if i < 2 else base if i < 5 else lit)
+
+
+def _hair_front(c, p, who, furs=False):
     base, lit = p["hair"]
-    if who == "elder":
+    if who in NEANDERTHALS or (who == "elder" and furs):  # long and wild
+        solid(c, [(-64, 44), (-66, -40), (-28, -78), (26, -76), (56, -44), (48, -26), (6, -46), (-22, -24), (-30, 40)],
+              (base, base, lit), [(-90, 0)], [(12, -60)])
+        if who in NEANDERTHALS:
+            limb(c, [(0, -24), (52, -22)], 11, base)     # the heavy brow and the broad nose
+            solid(c, [(40, -12), (70, 0), (68, 20), (40, 20)], (p["skin"][2], p["skin"][1], p["skin"][2]), [(28, 0)], [(60, 0)])
+        if who == "neanderthal":
+            blob(c, [(-20, 18), (10, 24), (54, 16), (54, 46), (24, 70), (-14, 58)])
+            fill(c, base)
+            c.move_to(20, 33)
+            c.curve_to(27, 37, 38, 37, 45, 33)
+            d.stroke(c, rgb("#6b1f3a"), 5)
+    elif who == "elder":
         blob(c, [(-52, -24), (-28, -30), (-22, 14), (-44, 30), (-60, 8)])
         fill(c, "#e9e2f5")
         blob(c, [(-68, -32), (0, -46), (78, -34), (76, -22), (0, -30), (-66, -20)])
@@ -299,6 +338,39 @@ def _hair_front(c, p, who):
                   (14, -46), (-6, -32), (-28, -22), (-30, 6)], (base, base, lit), [(-90, 0)], [(10, -60)])
 
 
+def _carried(c, what, shoulder, t, furs, tired, mood):
+    """A small child on the hip or a puppy on the arm, in front of the coat and behind the near arm."""
+    c.save()
+    c.translate(48, shoulder + 62 + 2 * math.sin(t * 2.1))
+    c.rotate(-.06 + .02 * math.sin(t * 1.7))
+    if what == "puppy":
+        from .things import puppy                  # things builds on this module
+        c.translate(8, -14)
+        c.scale(.36, .36)
+        puppy(c, t)
+        c.restore()
+        return
+    p = PEOPLE["child"]
+    if tired:
+        p = dict(p, skin=tuple(d_mix(a, b, .15 * tired) for a, b in zip(p["skin"], PALE)))
+    coat = FURS if furs else p["coat"]
+    c.scale(.62, .62)
+    for x, col in ((-6, p["skin"][1]), (22, p["skin"][0])):              # the legs hang down
+        sway = 5 * math.sin(t * 2.4 + x)
+        limb(c, [(x, 70), (x + 26, 122), (x + 18 + sway, 184)], 30, col)
+        d.circle(c, x + 26 + sway, 190, 19)
+        fill(c, "#4a2a20" if furs else p["shoe"])
+    solid(c, [(-36, -34), (34, -34), (52, 40), (54, 104), (-46, 104), (-50, 30)], coat, [(-18, 0)], [(26, 0)])
+    limb(c, [(6, -14), (-26, 26), (-52, 10)], 26, p["skin"][0])          # an arm around the neck
+    c.translate(0, -78)
+    c.scale(1.1, 1.1)
+    solid(c, [(-46, -36), (6, -58), (50, -34), (52, 20), (20, 50), (-30, 44), (-52, 10)], p["skin"],
+          [(-26, -60), (-22, 60)], [(40, -60), (44, 0), (30, 60)])
+    _face(c, p, "child", mood if mood in ("sad", "surprised") else "happy", t + 1.3, False, tired)
+    _hair_front(c, p, "child")
+    c.restore()
+
+
 def character(c, x, y, s, who, t, do="stand", mood="happy", holds=None, left=False, talking=False,
               wear=None, tired=0):
     """
@@ -308,14 +380,16 @@ def character(c, x, y, s, who, t, do="stand", mood="happy", holds=None, left=Fal
     s (float): Scale; the man is HEIGHT pixels tall at 1.
     who (str): One of PEOPLE.
     do (str): stand, walk, talk, sit, point or wave.
-    holds (str | None): An icon carried in the hand.
+    holds (str | None): An icon carried in the hand, or a child or puppy on the arm.
     left (bool): Face left.
     talking (bool): Move the mouth (while the speech bubble is up).
     wear (str | None): Another colour for the clothes, so one figure can play several people.
     tired (int): 0 to 3: heavy eyes, pale skin, messy hair, a hanging head.
     """
-    p = PEOPLE[who]
-    if wear:
+    p, furs = PEOPLE[who], wear == "furs" or who in NEANDERTHALS
+    if furs:                                       # skins of animals, bare arms and legs
+        p = dict(p, coat=FURS, leg=(p["skin"][0], p["skin"][2]), far=p["skin"][1], shoe="#4a2a20", sole="#8a5a3c")
+    elif wear:
         from .parts import TONES                   # parts builds on this module
         p = dict(p, coat=TONES[wear])
     if tired:
@@ -334,15 +408,20 @@ def character(c, x, y, s, who, t, do="stand", mood="happy", holds=None, left=Fal
     hip = -196 + (-9 * abs(math.cos(ph)) if do == "walk" else 0)
     if do == "sit":
         hip = -SEAT - 34
-        d.rrect(c, -62, -SEAT, 108, 20, 8)
-        fill(c, "#8a4b3a")
-        for lx in (-50, 22):
-            c.rectangle(lx, -SEAT + 18, 13, SEAT - 18)
-            fill(c, "#5f2f3a")
+        if furs:                                   # a rock
+            solid(c, [(-92, 8), (-84, -SEAT * .7), (-50, -SEAT - 10), (30, -SEAT - 8), (66, -SEAT * .6), (74, 8)],
+                  ("#7d6f86", "#5c5068", "#a294a8"), [(-46, 0)], [(34, 0)])
+        else:
+            d.rrect(c, -62, -SEAT, 108, 20, 8)
+            fill(c, "#8a4b3a")
+            for lx in (-50, 22):
+                c.rectangle(lx, -SEAT + 18, 13, SEAT - 18)
+                fill(c, "#5f2f3a")
     near_up, near_fore, far_up, far_fore = _pose(do, t, holds)
+    bare = dict(p, coat=p["skin"]) if furs else p
     slump = 5 * tired
     shoulder = hip - 124 + breathe * .6 + slump
-    hand = _arm(c, (-4, shoulder), far_up, far_fore, p, False) if not holds else None
+    hand = _arm(c, (-4, shoulder), far_up, far_fore, bare, False) if not holds else None
     if do == "walk":
         for a, near in ((ph + math.pi, False), (ph, True)):
             _leg(c, (4 if near else -4, hip + 14), .5 * math.sin(a), max(0, math.sin(a + 1.75)) * .95 + .06, p, near)
@@ -356,12 +435,14 @@ def character(c, x, y, s, who, t, do="stand", mood="happy", holds=None, left=Fal
     c.save()
     c.translate(0, hip)
     c.rotate(.05 if do == "walk" else (.03 * math.sin(t * 2.4) if do == "talk" else 0))
-    hem = 26 if do == "sit" else {"woman": 72, "scholar": 118, "lady": 150}.get(who, 26)          # robes and dresses are long
+    hem = 26 if do == "sit" else 58 if furs else {"woman": 72, "scholar": 118, "lady": 150}.get(who, 26)          # robes and dresses are long
     wide = {"woman": 74, "scholar": 76, "lady": 88}.get(who, 66)
     b = breathe * .6 + slump
     coat = [(-44, -160 + b), (34, -162 + b), (56, -90), (wide, hem), (0, hem + 12), (-wide - 4, hem), (-62, -90)]
     solid(c, coat, p["coat"], [(-20, -150), (-34, -50), (-32, 90)], [(30, -150), (46, -50), (50, 90)])
-    if who == "elder":
+    if furs:
+        _furs(c, p, coat, hem)
+    elif who == "elder":
         for i in range(3):
             d.circle(c, 18 + i * 3, -108 + i * 40, 5.5)
             fill(c, "#ffd27a")
@@ -421,7 +502,7 @@ def character(c, x, y, s, who, t, do="stand", mood="happy", holds=None, left=Fal
 
     c.translate(4, -206 + b + (2 * math.sin(ph * 2) if do == "walk" else 0))
     limb(c, [(0, 28), (0, 54)], 32, p["skin"][1])
-    if who == "elder":
+    if who == "elder" and not furs:
         sway = 8 * math.sin(t * 6) if do == "walk" else 3 * math.sin(t * 1.5)
         tail = [(-36, 52), (-80, 62 + sway), (-128, 54 - sway), (-132, 74 - sway), (-82, 86 + sway), (-34, 72)] \
             if do == "walk" else [(-38, 52), (-16, 56), (-18 + sway, 130), (-46 + sway, 128)]
@@ -437,13 +518,17 @@ def character(c, x, y, s, who, t, do="stand", mood="happy", holds=None, left=Fal
     solid(c, [(-46, -36), (6, -58), (50, -34), (52, 20), (20, 50), (-30, 44), (-52, 10)], p["skin"],
           [(-26, -60), (-22, 60)], [(40, -60), (44, 0), (30, 60)])
     _face(c, p, who, mood, t, talking, tired)
-    if tired and who != "elder":                         # a hat hides it
+    if furs:
+        _messy(c, p, max(tired, 1))
+    elif tired and who != "elder":                       # a hat hides it
         _messy(c, p, tired)
-    _hair_front(c, p, who)
+    _hair_front(c, p, who, furs)
     c.restore()
 
-    if holds:                       # in front of the coat, behind the near arm
-        hand = _arm(c, (6, shoulder + 4), far_up, far_fore, p, False)
+    if holds in CARRIED:
+        _carried(c, holds, shoulder, t, furs, tired, mood)
+    elif holds:                     # in front of the coat, behind the near arm
+        hand = _arm(c, (6, shoulder + 4), far_up, far_fore, bare, False)
         ix, iy = hand[0] + 34, hand[1] - 18
         c.save()
         c.translate(ix, iy)
@@ -454,5 +539,5 @@ def character(c, x, y, s, who, t, do="stand", mood="happy", holds=None, left=Fal
         from .parts import icon                    # parts builds on this module
         icon(c, holds, 0, 0, 118, 1, .04 * math.sin(t * 3))
         c.restore()
-    _arm(c, (6, shoulder), near_up, near_fore, p, True)
+    _arm(c, (6, shoulder), near_up, near_fore, bare, True)
     c.restore()

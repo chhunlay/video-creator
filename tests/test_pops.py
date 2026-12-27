@@ -149,3 +149,8 @@ def test_a_close_up_shows_the_face_larger():
 def test_a_wrong_close_up_is_refused(extra, message):
     with pytest.raises(PackError, match=message):
         spec.validate(dict(ROOM, **extra), "Scene 1", "bold")
+
+
+def test_a_long_number_stays_clear_of_the_picture_beside_it():
+    x0, _, x1, _ = changed([dict(NUMBER, value=88888, suffix="", sub="years")], 2.4)
+    assert x0 > 1050 and x1 < W - 90
