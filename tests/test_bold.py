@@ -197,3 +197,18 @@ def test_the_radio_and_science_props_can_be_used(name):
     s = {"type": "icons", "items": [{"icon": name}]}
     spec.validate(s, "Scene 1")
     assert image(s).tobytes() != image({"type": "icons", "items": [{"icon": "phone"}]}).tobytes()
+
+
+NEW_PLACES = ("bedroom", "lab", "studio", "ice", "mind")
+
+
+@pytest.mark.parametrize("place", NEW_PLACES)
+def test_a_new_place_can_be_used_and_moves(place):
+    s = bold({"type": "story", "place": place, "time": "night"})
+    spec.validate({"type": "story", "place": place, "time": "night"}, "Scene 1", "bold")
+    assert image(s, 1.0).tobytes() != image(s, 2.0).tobytes()
+
+
+@pytest.mark.parametrize("place", ("bedroom", "ice"))
+def test_an_aurora_can_be_seen_from_the_new_places_with_a_sky(place):
+    spec.validate({"type": "story", "place": place, "time": "aurora"}, "Scene 1", "bold")
