@@ -50,7 +50,7 @@ Tested by rebuilding *The Wrong Turn That Started WWI*: all 83 cuts within 0.3 s
 ```bash
 brew install ffmpeg whisper-cpp
 python3 -m venv .venv && .venv/bin/pip install -e '.[dev,voice,anim,ai]'
-.venv/bin/pytest            # 356 tests
+.venv/bin/pytest            # 407 tests
 ```
 
 The Inter font downloads into `fonts/` on the first build, the Kokoro voice model (~340 MB) into
@@ -221,6 +221,18 @@ hills, light and shadow. Without it a story keeps the classic look. It also adds
   `tired` 0 to 3: heavy eyes, pale skin, messy hair (3 is worst).
 - When everybody walks the same way outdoors the camera follows them; otherwise a walker comes in and stops.
 - The `person` type takes `who` too.
+- `"view": "close"` shows the face of the first person in `cast` (no walking and no speech bubble).
+- `pops`: 1-3 short texts over any bold scene, one at a time, each `at` the phrase that brings it in:
+
+  ```json
+  "pops": [{"kind": "day", "text": "Day 3", "sub": "72 hours awake", "at": "day three"},
+           {"kind": "number", "value": 60, "suffix": "%", "sub": "stronger", "at": "60%"},
+           {"kind": "word", "text": "Microsleep", "side": "left", "tired": 2, "at": "micro-sleep"},
+           {"kind": "name", "text": "Randy Gardner", "sub": "17, San Diego, 1963", "at": "Randy Gardner"}]
+  ```
+
+  `side`: left, right or (number and word) center. `tired` 0 to 3 makes the letters tremble, blur and sag. `at` must be
+  spelled as in `Pack Media/Transcript`.
 - Icons, charts, cards and titles get light and depth. On maps, countries rise off the land and lights run along the
   routes; `bg` picks the time: `sky` day, `plain` sunset (default), `night` night.
 
