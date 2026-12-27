@@ -117,7 +117,7 @@ def contact_sheet(pictures, out, cols=8, thumb=(240, 135)):
                 im.thumbnail(thumb)
         else:
             frame = out.parent / f".frame-{n}.jpg"
-            media.run(["ffmpeg", "-v", "error", "-y", "-ss", "1", "-i", str(path), "-frames:v", "1", str(frame)])
+            media.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{min(1, media.probe(path)['frames'] / media.FPS / 2):.3f}", "-i", str(path), "-frames:v", "1", str(frame)])
             with Image.open(frame) as im:
                 im = im.convert("RGB")
                 im.thumbnail(thumb)
