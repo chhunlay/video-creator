@@ -5,10 +5,13 @@ from ..errors import PackError
 
 BGS = ("sky", "plain", "city", "night")
 STYLES = ("classic", "bold")
-WHO = ("man", "woman", "child", "elder", "teen", "host", "scientist", "scholar", "lady")
+WHO = ("man", "woman", "child", "elder", "teen", "host", "scientist", "scholar", "lady", "neanderthal",
+       "neanderthalwoman")
+CARRIED = ("child", "puppy")                       # somebody small on the arm, besides the icons a hand can hold
 ACTIONS = ("stand", "walk", "talk", "sit", "point", "wave")
 PLACES = ("home", "street", "shop", "office", "countryside", "ocean", "seabed", "space",
-          "bedroom", "lab", "studio", "ice", "mind", "oldcity", "valley")
+          "bedroom", "lab", "studio", "ice", "mind", "oldcity", "valley",
+          "savanna", "cave", "tundra", "village", "shore")
 TIMES = ("day", "sunset", "night")
 SKY_TIMES = ("aurora", "dark", "frozen", "dim")      # northern lights; no Sun and no Moon; the same under snow; a Sun behind ash
 SKY_PLACES = ("home", "street", "countryside", "ocean", "bedroom", "ice", "oldcity", "valley")      # where those can be seen
@@ -20,10 +23,13 @@ FACE_MOODS = MOODS + ("calm", "worried", "asleep")               # from the fron
 FACE_SHOTS = ("bust", "eyes", "bed", "burst")
 THINGS = ("brain", "alarm", "cells", "hourglass", "coffee", "drink", "keys", "coat", "dolphin", "bird", "penguin", "virus", "photos",
           "maze", "wash", "trophy", "ball", "bigsun", "blacksun", "orbit", "earth", "iceworld", "jupiter", "bee", "rooster",
-          "sandwich", "tomato", "soup", "snowflake", "wheat", "snowwheat", "cablecar", "mirrors", "volcano", "worms", "monster", "breakfast")                      # what an "idea" or "split" can show besides the icons
-LAMP_PLACES = ("home", "bedroom", "street")      # where "lights": false can be a power cut
+          "sandwich", "tomato", "soup", "snowflake", "wheat", "snowwheat", "cablecar", "mirrors", "volcano", "worms", "monster", "breakfast",
+          "campfire", "handprint", "mammoth", "sloth", "puppy", "wolf", "antelope", "lion", "footprints", "needle", "spear", "raft",
+          "bone", "dna", "mothers", "mudhouse", "furcoat", "bowl", "bigbone", "wheel", "piano", "midnight")                      # what an "idea" or "split" can show besides the icons
+LAMP_PLACES = ("home", "bedroom", "street", "cave")      # where "lights": false can be a power cut, or a fire that is out
 BOLD_ONLY = ("story", "face", "idea", "split", "alone")
 COLOR_NAMES = ("blue", "red", "green", "yellow", "purple", "orange", "navy", "grey")
+WEAR = COLOR_NAMES + ("furs",)                  # clothes: a colour, or the skins of the Ice Age
 ICON_NAMES = (
     "coin", "cash", "bank", "house", "car", "shop", "card", "phone", "person", "people", "chart_up", "chart_down",
     "clock", "piggy", "gold", "shield", "lock", "question", "idea", "globe", "factory", "briefcase", "school",
@@ -46,7 +52,7 @@ TYPES = {
     "place": (("icon",), ("title", "bg"), None, None),
     "map": (("items",), ("title", "bg", "focus"),
             ("country", "place", "route", "lat", "lon", "label", "color", "icon", "at"), (1, 8)),
-    "story": (("place",), ("time", "cast", "title", "view", "lights"), None, None),
+    "story": (("place",), ("time", "cast", "title", "view", "lights", "hands"), None, None),
     "face": (("who",), ("mood", "tired", "shot", "look", "side", "wear", "tone", "clock", "title"), None, None),
     "idea": (("thing",), ("label", "tone", "title"), None, None),
     "split": (("items",), ("title",), ("thing", "who", "mood", "tired", "wear", "tone", "label", "at"), (2, 3)),
@@ -59,6 +65,11 @@ ITEM_NEEDS = {"icons": ("icon",), "flow": ("icon",), "compare": ("label",), "bar
 def _icon(name, where):
     if name not in ICON_NAMES:
         raise PackError(f"{where}: unknown icon \"{name}\" (use {', '.join(ICON_NAMES)}).")
+
+
+def _holds(name, where):
+    if name not in CARRIED:
+        _icon(name, where)
 
 
 def parts(spec):
@@ -119,7 +130,7 @@ def _tired(m, where):
 def _person(m, where, moods):
     _one_of(m["who"], WHO, "who", where)
     _one_of(m.get("mood", "sad"), moods, "mood", where)
-    _one_of(m.get("wear", "blue"), COLOR_NAMES, "wear", where)
+    _one_of(m.get("wear", "blue"), WEAR, "wear", where)
     _tired(m, where)
 
 
@@ -140,7 +151,7 @@ def _shot(spec, where):
         if not isinstance(spec.get("eyes", False), bool):
             raise PackError(f"{where}: \"eyes\" must be true or false.")
         if "holds" in spec:
-            _icon(spec["holds"], where)
+            _holds(spec["holds"], where)
     elif kind == "idea":
         _one_of(spec["thing"], THINGS + ICON_NAMES, "thing", where)
     else:
@@ -190,6 +201,8 @@ def _story(spec, where):
         raise PackError(f"{where}: \"time\": \"{time}\" can only be seen from {', '.join(places)}.")
     if "lights" in spec and (not isinstance(spec["lights"], bool) or spec["place"] not in LAMP_PLACES):
         raise PackError(f"{where}: \"lights\" must be true or false, and the place one of {', '.join(LAMP_PLACES)}.")
+    if "hands" in spec and (not isinstance(spec["hands"], bool) or spec["place"] != "cave"):
+        raise PackError(f"{where}: \"hands\" (the prints on the wall) must be true or false, and the place a cave.")
     cast = spec.get("cast", [])
     if not isinstance(cast, list) or not all(isinstance(m, dict) for m in cast):
         raise PackError(f"{where}: \"cast\" must be a list like [{{\"who\": \"man\", \"do\": \"walk\"}}].")
@@ -206,10 +219,10 @@ def _story(spec, where):
         _one_of(m.get("do", "stand"), ACTIONS, "do", at)
         _one_of(m.get("mood", "happy"), MOODS, "mood", at)
         _one_of(m.get("face", "left"), ("left", "right"), "face", at)
-        _one_of(m.get("wear", "blue"), COLOR_NAMES, "wear", at)
+        _one_of(m.get("wear", "blue"), WEAR, "wear", at)
         _tired(m, at)
         if "holds" in m:
-            _icon(m["holds"], at)
+            _holds(m["holds"], at)
         if "say" in m and (not isinstance(m["say"], str) or not m["say"].strip()):
             raise PackError(f"{at}: \"say\" must be some words.")
         if "at" in m and "say" not in m:
