@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.25.0 - 2026-12-28
+
+### Added
+- A place `suburb`: a new house and an old one side by side, with `"cars"` to park a car in front of each.
+- Three people, from the side and the front: `neighbor`, `janitor` and `girl`.
+- `"shot": "car"` for a `face`: somebody behind the wheel, at night or (with another `tone`) by day.
+- `"holds"`: `coffee`, `souppot` or `broom`.
+- 25 moving things for `idea` and `split`: five cars, towtruck, souppot, broom, watch, sneakers, oldshoes, jacket, pinnedcoat, tshirt,
+  sofa, mansion, pool, elevator, hospital, woodpile, sprout, newspaper, bathtub, washer, stones.
+
 ## 0.24.1 - 2026-12-28
 
 ### Changed
