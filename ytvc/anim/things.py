@@ -857,9 +857,542 @@ def breakfast(c, t):
     parts.glow(c, -58, -6, 100, "#ffd45c", .25 + .15 * math.sin(t * 2))
 
 
+# ------------------------------------------------------------------ the Ice Age and before
+def campfire(c, t):
+    parts.glow(c, 0, 20, 330, "#ff9d3c", .55 + .08 * math.sin(t * 8))
+    for a, b in (((-150, 176), (110, 118)), ((150, 176), (-110, 118)), ((-60, 190), (60, 190))):
+        limb(c, [a, b], 34, "#5a3328")
+        limb(c, [(a[0], a[1] - 7), (b[0], b[1] - 7)], 9, "#8a5238")
+    for w, h, col, sp in ((112, 300, "#ff5a2d", 6.1), (84, 226, "#ff9d2d", 7.3), (52, 146, "#ffd95c", 8.9), (26, 78, "#fff6c8", 10.3)):
+        sway = w * .22 * math.sin(t * sp)
+        top = 150 - h * (1 + .07 * math.sin(t * sp * 1.3 + w))
+        c.move_to(0, 150)
+        c.curve_to(-w * 1.5, 150, -w * 1.1, 60, -w * .4 + sway * .4, 150 - h * .55)
+        c.curve_to(-w * .2 + sway * .5, 150 - h * .75, sway * .7, 150 - h * .8, sway, top)
+        c.curve_to(w * .35 + sway * .5, 150 - h * .7, w * 1.2, 60, w * 1.1, 90)
+        c.curve_to(w * 1.2, 150, w * .5, 150, 0, 150)
+        c.close_path()
+        fill(c, col)
+    for i in range(8):                                           # sparks
+        k = (t * .5 + i / 8) % 1
+        d.circle(c, (i - 3.5) * 24 + 26 * math.sin(t * 2 + i), 60 - 260 * k, 5 * (1 - k) + 1)
+        fill(c, "#ffd95c", 1 - k)
+
+
+def _hand_shape(c, col):
+    for a, x, y, ln, w in ((-1.0, -78, 40, 92, 42), (-.30, -50, -34, 126, 38), (-.06, -12, -52, 146, 40), (.14, 28, -46, 132, 38), (.36, 62, -22, 100, 34)):
+        limb(c, [(x, y), (x + ln * math.sin(a), y - ln * math.cos(a))], w, col)
+    blob(c, [(-84, -40), (70, -56), (92, 20), (70, 120), (40, 200), (-42, 200), (-70, 120), (-98, 40)])
+    fill(c, col)
+
+
+def hand_on_rock(c, rock):
+    """The empty shape of a hand in blown red paint; rock is the colour of the wall that shows through."""
+    for i in range(60):
+        r = random.Random(i)
+        a = r.uniform(0, 6.3)
+        q = r.gauss(150, 26)
+        d.circle(c, q * .84 * math.cos(a), 10 + q * math.sin(a), r.uniform(16, 44))
+        fill(c, "#b23a2a", .30)
+    for i in range(70):
+        r = random.Random(i + 100)
+        a, q = r.uniform(0, 6.3), min(r.gauss(200, 28), 262)
+        d.circle(c, q * .84 * math.cos(a), 10 + q * .95 * math.sin(a), r.uniform(2, 7))
+        fill(c, "#d1502f", .7)
+    _hand_shape(c, rock)
+
+
+def handprint(c, t):
+    blob(c, [(-250, 40), (-226, -190), (-60, -256), (170, -236), (252, -60), (232, 176), (60, 252), (-170, 226)])
+    fill(c, "#7d5646")
+    blob(c, [(-236, 30), (-212, -184), (-60, -244), (150, -226), (226, -60), (206, 160), (50, 236), (-160, 212)])
+    fill(c, "#a3745a")
+    c.save()
+    c.scale(.84, .84)
+    hand_on_rock(c, "#b98a6c")
+    c.restore()
+
+
+def _beast_legs(c, xs, y0, y1, w, dark, base, t, walk=5):
+    for i, x in enumerate(xs):
+        s = walk * math.sin(t * 2.4 + i * 1.9)
+        limb(c, [(x, y0), (x + s, y1)], w, dark if i % 2 else base)
+
+
+def mammoth(c, t):
+    base, dark, lit = "#7a4a34", "#53302c", "#a56a48"
+    _beast_legs(c, (-128, -78, 40, 92), 60, 178, 54, dark, base, t)
+    for x in (-128, -78, 40, 92):
+        d.rrect(c, x - 29, 180, 60, 18, 8)
+        fill(c, "#d9b48a")
+    limb(c, [(-186, -20), (-204, 50 + 6 * math.sin(t * 2))], 13, dark)
+    solid(c, [(-198, 20), (-170, -96), (-60, -132), (50, -120), (130, -90), (150, 40), (110, 110), (-60, 120), (-170, 100)],
+          (base, dark, lit), [(-130, 0)], [(60, -200), (30, -90), (-60, -98), (900, -98)])
+    for i in range(13):                                          # long hair under the belly
+        x = -168 + i * 24
+        d.poly(c, [(x - 15, 84), (x + 15, 84), (x + 4 * math.sin(t * 2 + i), 136 + 9 * (i % 3))])
+        fill(c, dark if i % 2 else base)
+    solid(c, [(66, -60), (92, -176), (150, -196), (200, -150), (212, -40), (170, 20), (96, 10)], (base, dark, lit), [(80, 0)], [(178, -100)])
+    blob(c, [(60, -110), (96, -128), (110, -60), (84, -28), (56, -60)])
+    fill(c, dark)
+    sw = 14 * math.sin(t * 1.3)
+    c.move_to(196, -56)
+    c.curve_to(224, 20, 208 + sw, 80, 222 + sw, 142)
+    d.stroke(c, rgb(base), 40)
+    c.move_to(176, -14)
+    c.curve_to(188, 84, 262, 98, 262, 6)
+    d.stroke(c, rgb("#fff3d9"), 19)
+    d.circle(c, 172, -98, 12)
+    fill(c, "#ffffff")
+    d.circle(c, 175, -97, 7)
+    fill(c, INK)
+    for q in range(5):
+        d.poly(c, [(104 + q * 19, -178), (126 + q * 19, -180), (108 + q * 17, -214 + 6 * abs(q - 2))])
+        fill(c, dark)
+
+
+def sloth(c, t):
+    """A giant ground sloth standing up to smell the air."""
+    base, dark, lit = "#a5744a", "#7a5236", "#cf9c68"
+    c.save()
+    c.rotate(.03 * math.sin(t * 1.2))
+    limb(c, [(-60, 130), (-150, 186)], 54, dark)
+    for x in (-34, 50):
+        limb(c, [(x, 110), (x + 10, 182)], 62, dark if x < 0 else base)
+        d.rrect(c, x - 26, 172, 92, 26, 12)
+        fill(c, "#5a3a28")
+    solid(c, [(-110, 150), (-120, 0), (-60, -130), (30, -150), (90, -60), (110, 70), (80, 160)], (base, dark, lit), [(-60, 0)], [(60, 0)])
+    lift = 8 * math.sin(t * 1.6)
+    for y, col in ((-60, dark), (-30, base)):
+        limb(c, [(30, y), (110, y + 30 - lift), (150, y - 20 - lift)], 40, col)
+        for i in range(3):
+            limb(c, [(150 + i * 9, y - 24 - lift), (172 + i * 11, y - 2 - lift)], 8, "#fff0d8")
+    solid(c, [(-10, -130), (-6, -214), (60, -236), (132, -206), (136, -172), (70, -140)], (base, dark, lit), [(4, -200)], [(100, -200)])
+    d.circle(c, 128, -190, 12)
+    fill(c, "#3a2018")
+    d.circle(c, 74, -200, 10)
+    fill(c, "#ffffff")
+    d.circle(c, 77, -200, 6)
+    fill(c, INK)
+    c.restore()
+
+
+def _dog(c, t, base, dark, lit, eye, sit=False):
+    wag = .5 * math.sin(t * 9) if sit else .12 * math.sin(t * 2)
+    c.save()
+    c.translate(-120, 50)
+    c.rotate(-.9 + wag)
+    blob(c, [(10, -18), (-96, -34), (-134, 0), (-90, 22), (10, 18)])
+    fill(c, dark)
+    c.restore()
+    if sit:
+        solid(c, [(-140, 170), (-130, 40), (-30, -50), (60, -60), (76, 60), (70, 180)], (base, dark, lit), [(-70, 0)], [(40, 0)])
+        for x in (30, 66):
+            limb(c, [(x, 40), (x, 176)], 40, dark if x < 40 else base)
+            d.rrect(c, x - 22, 164, 62, 28, 13)
+            fill(c, lit)
+        d.rrect(c, -110, 160, 110, 32, 15)
+        fill(c, lit)
+    else:
+        _beast_legs(c, (-104, -74, 40, 74), 50, 180, 28, dark, base, t)
+        solid(c, [(-140, 30), (-120, -30), (0, -40), (90, -60), (104, 40), (60, 86), (-60, 74), (-130, 84)], (base, dark, lit), [(-90, 0)], [(50, 0)])
+    hy = -110 if sit else -92
+    c.save()
+    c.translate(84, hy)
+    c.rotate(.05 * math.sin(t * 2))
+    for x in (-46, 14):
+        blob(c, [(x - 22, -30), (x - 6, -106), (x + 30, -30)] if not sit else [(x - 34, -50), (x - 50, 24), (x - 14, 34), (x + 10, -46)])
+        fill(c, dark)
+    solid(c, [(-74, 20), (-64, -60), (0, -78), (56, -52), (70, 10), (30, 56), (-40, 56)], (base, dark, lit), [(-46, 0)], [(36, 0)])
+    solid(c, [(30, -14), (96, -8), (118, 16), (100, 40), (34, 44)], (lit, dark, lit), [(0, 0)], [(80, 0)])
+    d.circle(c, 112, 4, 13)
+    fill(c, INK)
+    d.circle(c, 24, -20, 15 if sit else 11)
+    fill(c, eye)
+    d.circle(c, 28, -20, 9 if sit else 5)
+    fill(c, INK)
+    d.circle(c, 31, -24, 3)
+    fill(c, "#ffffff")
+    c.restore()
+
+
+def puppy(c, t):
+    c.save()
+    c.translate(0, 8)
+    _dog(c, t, "#c98a52", "#8a5638", "#f2c48c", "#ffffff", True)
+    c.restore()
+
+
+def wolf(c, t):
+    _dog(c, t, "#7d86a8", "#565d80", "#b6bfd9", "#ffd45c")
+
+
+def antelope(c, t):
+    base, dark, lit = "#d08a4a", "#a5633a", "#f0b878"
+    for i, x in enumerate((-96, -66, 62, 88)):
+        s = 13 * math.sin(t * 5 + i * 1.7)
+        limb(c, [(x, 30), (x + s, 108), (x + s * .3, 192)], 17, dark if i % 2 else base)
+    solid(c, [(-134, 10), (-110, -44), (20, -40), (100, -60), (116, 10), (70, 58), (-70, 50), (-124, 54)], (base, dark, lit), [(-90, 0)], [(-900, 0), (900, 26)][:1])
+    limb(c, [(-60, 34), (76, 30)], 13, "#fff0d8")
+    limb(c, [(90, -26), (136, -124)], 46, base)
+    solid(c, [(110, -160), (160, -166), (222, -120), (212, -98), (140, -104)], (base, dark, lit), [(114, 0)], [(180, 0)])
+    for x, k in ((126, -1), (142, 1)):
+        c.move_to(x, -156)
+        c.curve_to(x - 16, -200, x + 26, -214, x + 2 + 6 * k, -262)
+        d.stroke(c, rgb("#3a2433"), 11)
+    blob(c, [(112, -150), (70, -176), (90, -136)])
+    fill(c, dark)
+    d.circle(c, 166, -138, 8)
+    fill(c, INK)
+
+
+def lion(c, t):
+    base, dark, lit = "#e0a445", "#b97a34", "#f7cc78"
+    limb(c, [(-140, 20), (-200, -20), (-196, -80 + 10 * math.sin(t * 2))], 15, dark)
+    d.circle(c, -196, -88 + 10 * math.sin(t * 2), 20)
+    fill(c, "#7a3f28")
+    _beast_legs(c, (-116, -80, 40, 82), 40, 178, 42, dark, base, t)
+    solid(c, [(-156, 20), (-130, -56), (0, -60), (90, -50), (100, 60), (-20, 84), (-140, 80)], (base, dark, lit), [(-100, 0)], [(40, 0)])
+    for i in range(16):
+        a = i * math.pi / 8
+        d.circle(c, 104 + 82 * math.cos(a), -66 + 82 * math.sin(a), 38)
+        fill(c, "#8f4a2a" if i % 2 else "#a85a30")
+    d.circle(c, 108, -64, 74)
+    fill(c, base)
+    blob(c, [(108, -64), (170, -70), (184, -34), (160, -6), (112, -10)])
+    fill(c, lit)
+    d.circle(c, 178, -52, 13)
+    fill(c, "#3a2018")
+    for x in (102, 140):
+        d.circle(c, x, -86, 11)
+        fill(c, "#ffffff")
+        d.circle(c, x + 3, -85, 6)
+        fill(c, INK)
+        limb(c, [(x - 13, -108), (x + 13, -100)], 7, "#7a3f28")
+
+
+def footprints(c, t):
+    """Big steps, and small ones where a child was put down."""
+    c.save()
+    c.rotate(.42)
+    blob(c, [(-230, 240), (-190, -240), (190, -240), (230, 240)])
+    c.restore()
+    fill(c, "#c9b08a", .22)
+    for i in range(5):
+        x, y, q = -170 + i * 84, 176 - i * 88, -1 if i % 2 else 1
+        for dx, s, on in ((0, 1, True), (92, .5, i in (1, 2, 3))):
+            if not on:
+                continue
+            c.save()
+            c.translate(x + dx + q * 26 * s, y + (26 if s < 1 else 0))
+            c.rotate(.75)
+            c.scale(s, s)
+            for k, col in ((1.18, "#f0dcb4"), (1, "#6b4a38")):
+                c.save()
+                c.scale(k, k)
+                blob(c, [(-15, 50), (-22, 0), (-24, -30), (22, -36), (20, 0), (15, 50)])
+                fill(c, col)
+                for j in range(5):
+                    d.circle(c, (-20 + j * 10) * q, -46 - 5 * (2 - abs(j - 1)), 8 - j)
+                    fill(c, col)
+                c.restore()
+            c.restore()
+
+
+def needle(c, t):
+    c.save()
+    c.rotate(.72 + .05 * math.sin(t * 1.3))
+    c.move_to(0, -176)
+    c.curve_to(90, -250, 130, -110 + 14 * math.sin(t * 2), 60, -60)
+    c.curve_to(10, -20, 90, 40, 124, 90 + 14 * math.sin(t * 1.7))
+    d.stroke(c, rgb("#d1694a"), 9)
+    blob(c, [(-26, -170), (0, -236), (26, -170), (17, 40), (0, 250), (-17, 40)])
+    fill(c, "#f7ead0")
+    blob(c, [(2, -180), (12, -216), (26, -170), (17, 40), (0, 250), (4, 40)])
+    fill(c, "#d9bf94")
+    c.save()
+    c.translate(0, -174)
+    c.scale(1, 2)
+    d.circle(c, 0, 0, 9)
+    c.restore()
+    fill(c, "#4a2a45")
+    c.restore()
+
+
+def spear(c, t):
+    c.save()
+    c.rotate(.6 + .04 * math.sin(t * 1.5))
+    limb(c, [(0, 240), (0, -130)], 19, "#8a5a3c")
+    limb(c, [(-4, 236), (-4, -126)], 6, "#c08a5c")
+    d.poly(c, [(0, -256), (42, -170), (20, -110), (-20, -110), (-42, -170)])
+    fill(c, "#8f9ab8")
+    d.poly(c, [(0, -256), (42, -170), (20, -110), (0, -110)])
+    fill(c, "#c9d3ea")
+    for i in range(4):
+        limb(c, [(-20, -122 + i * 13), (20, -130 + i * 13)], 8, "#5a3328")
+    c.restore()
+
+
+def raft(c, t):
+    c.save()
+    c.translate(0, 6 * math.sin(t * 1.4))
+    c.rotate(.04 * math.sin(t * 1.1))
+    limb(c, [(0, 100), (0, -190)], 15, "#7a4e35")
+    puff = 14 * math.sin(t * 1.3)
+    blob(c, [(10, -190), (150 + puff, -150), (170 + puff, -20), (120, 60), (10, 50)])
+    fill(c, "#d9a066")
+    for y in (-120, -60, 0):
+        limb(c, [(14, y), (140 + puff * .8, y + 10)], 5, "#a8703f")
+    for i in range(8):
+        d.circle(c, -196 + i * 56, 122, 27)
+        fill(c, "#8a5a3c" if i % 2 else "#a56e48")
+        d.circle(c, -196 + i * 56, 122, 13)
+        fill(c, "#e0b27a")
+    for x, h, hair in ((-140, 92, "#2a1433"), (-80, 62, "#7a3420")):
+        d.rrect(c, x - 26, 96 - h, 52, h, 20)
+        fill(c, "#8a5a3c")
+        d.circle(c, x, 80 - h, 25)
+        fill(c, "#c9764f")
+        c.arc(x, 76 - h, 27, math.pi, 2 * math.pi)
+        c.close_path()
+        fill(c, hair)
+    c.restore()
+    for i, (y, col) in enumerate(((160, "#3f8bff"), (184, "#2a5fd0"))):
+        c.move_to(-236, 212)
+        for x in range(-236, 240, 12):
+            c.line_to(x, y + 9 * math.sin(x / 30 + t * 2 + i * 2))
+        c.line_to(236, 212)
+        c.close_path()
+        fill(c, col)
+
+
+def bone(c, t):
+    """A tiny piece of bone next to the tip of a finger."""
+    parts.glow(c, -60, -20, 200, "#fff0c8", .35)
+    c.save()
+    c.translate(-66, -30)
+    c.rotate(.5 + .06 * math.sin(t * 1.4))
+    d.poly(c, [(-34, -96), (22, -110), (40, -20), (30, 88), (-12, 104), (-40, 30)])
+    fill(c, "#efdcb4")
+    d.poly(c, [(4, -106), (22, -110), (40, -20), (30, 88), (8, 98), (16, -10)])
+    fill(c, "#cdb284")
+    for x, y in ((-14, -40), (-20, 14), (-2, 50)):
+        d.circle(c, x, y, 6)
+        fill(c, "#a88a60")
+    c.restore()
+    blob(c, [(60, 230), (62, -60), (112, -120), (166, -60), (172, 230)])
+    fill(c, "#c9764f")
+    blob(c, [(84, -30), (88, -86), (113, -104), (140, -86), (144, -30), (114, -16)])
+    fill(c, "#f7cdb0")
+
+
+def dna(c, t):
+    parts.glow(c, 0, 0, 300, "#5fd6ff", .3)
+    c.save()
+    c.rotate(.35)
+    n = 19
+    pts = [(112 * math.sin(i * .62 + t * 1.2), -234 + i * 26, math.cos(i * .62 + t * 1.2)) for i in range(n)]
+    for i, (x, y, z) in enumerate(pts):
+        limb(c, [(x, y), (0, y)], 9, ("#ffd45c", "#ff7a8a")[i % 2])
+        limb(c, [(0, y), (-x, y)], 9, ("#7ff5b0", "#b48aff")[i % 2])
+    for q, col in ((1, "#5fd6ff"), (-1, "#ff9d5c")):
+        limb(c, [(q * x, y) for x, y, z in pts], 17, col)
+        for x, y, z in pts:
+            d.circle(c, q * x, y, 14 + 4 * z * q)
+            fill(c, col)
+    c.restore()
+
+
+def mothers(c, t):
+    """A line of mothers, going back until they are too small to see."""
+    row = 16
+    for i in reversed(range(row)):
+        k = .84 ** i
+        x, y = 172 - 400 * (1 - k), 196 - 230 * (1 - k)
+        coat = ("#f2a93b", "#d8433f", "#8a5a3c", "#a5325f")[i % 4] if i < 4 else "#8a5a3c"
+        skin, hair = ("#c9764f", "#8d4f3a", "#eba47c", "#b97850")[i % 4], ("#24103a", "#5a3320", "#2a1433")[i % 3]
+        sway = 3 * math.sin(t * 1.6 + i * .7) * k
+        c.save()
+        c.translate(x + sway, y)
+        c.scale(k, k)
+        blob(c, [(-24, -196), (24, -196), (50, -90), (66, 0), (-66, 0), (-50, -90)])
+        fill(c, d_mix(coat, "#20123f", min(.75, i * .07)))
+        blob(c, [(-44, -262), (0, -290), (44, -262), (50, -180), (-50, -180)])
+        fill(c, d_mix(hair, "#20123f", min(.75, i * .07)))
+        d.circle(c, 0, -226, 32)
+        fill(c, d_mix(skin, "#20123f", min(.75, i * .07)))
+        c.restore()
+        if i:
+            parts.glow(c, x, y - 120 * k, 40 * k, "#ffd98a", .20)
+
+
+def mudhouse(c, t, shade=0.0):
+    """A house of mud bricks with a flat roof and a ladder; shade 0 to 1 darkens it for the night."""
+    def col(v):
+        return d_mix(v, "#141a44", shade)
+    d.poly(c, [(-170, 190), (-158, -90), (130, -90), (142, 190)])
+    fill(c, col("#cf9058"))
+    d.poly(c, [(130, -90), (196, -60), (206, 190), (142, 190)])
+    fill(c, col("#a56a40"))
+    d.poly(c, [(-172, -112), (136, -112), (204, -80), (196, -56), (130, -84), (-166, -84)])
+    fill(c, col("#e8b27a"))
+    for i in range(5):
+        d.circle(c, -128 + i * 58, -70, 9)
+        fill(c, col("#6b4030"))
+    d.rrect(c, -42, 50, 82, 142, 26)
+    fill(c, col("#4a2a28") if not shade else "#ffb84a")
+    d.rrect(c, -128, 0, 48, 44, 8)
+    fill(c, col("#4a2a28") if not shade else "#ffd27a")
+    for x in (74, 112):
+        limb(c, [(x, 190), (x - 14, -150)], 9, col("#7a4e35"))
+    for i in range(7):
+        limb(c, [(72 - i * 2, 160 - i * 46), (110 - i * 2, 160 - i * 46)], 8, col("#7a4e35"))
+
+
+def furcoat(c, t):
+    """A coat sewn from skins, with a thread along the seam."""
+    c.save()
+    c.rotate(.03 * math.sin(t * 1.4))
+    for q in (-1, 1):
+        limb(c, [(q * 92, -120), (q * 158, 0), (q * 172, 76)], 72, "#643c2c" if q < 0 else "#8a5a3c")
+        d.circle(c, q * 173, 92, 42)
+        fill(c, "#e8cfa8")
+    solid(c, [(-110, -176), (110, -176), (128, 0), (146, 196), (-146, 196), (-128, 0)], ("#8a5a3c", "#643c2c", "#b9825a"),
+          [(-60, 0)], [(76, 0)])
+    for i in range(11):
+        d.circle(c, -140 + i * 28, 200, 25)
+        fill(c, "#e8cfa8")
+    for i in range(9):
+        a = math.pi * (i / 8)
+        d.circle(c, 78 * math.cos(a), -176 + 44 * math.sin(a), 30)
+        fill(c, "#f3e0be" if i < 5 else "#d9bd92")
+    for i in range(7):
+        y = -92 + i * 38
+        limb(c, [(-15, y), (15, y + 13)], 8, "#f0d9a8")
+        limb(c, [(15, y), (-15, y + 13)], 8, "#f0d9a8")
+    for x, y in ((-78, -60), (-88, 40), (72, -30), (88, 90), (-60, 130), (60, 20)):
+        d.circle(c, x, y, 12)
+        fill(c, "#643c2c", .7)
+    c.restore()
+
+
+def bowl(c, t):
+    """Water in a wooden bowl."""
+    c.arc(0, 0, 200, 0, math.pi)
+    c.close_path()
+    fill(c, "#7a4a30")
+    c.save()
+    c.arc(0, 0, 200, 0, math.pi)
+    c.close_path()
+    c.clip()
+    d.circle(c, 90, -60, 190)
+    fill(c, "#a56a44")
+    c.restore()
+    for w, h, col in ((200, 50, "#c98a5a"), (178, 40, "#2a78c8"), (150, 30, "#58b4f0")):
+        c.save()
+        c.scale(1, h / w)
+        d.circle(c, 0, 0, w)
+        c.restore()
+        fill(c, col)
+    k = (t * .7) % 1
+    c.save()
+    c.scale(1, .2)
+    d.circle(c, 0, 0, 20 + 110 * k)
+    c.restore()
+    d.stroke(c, rgb("#d5f2ff"), 6, 1 - k)
+    y = -190 + 180 * k * k
+    c.move_to(0, y - 34)
+    c.curve_to(30, y, 24, y + 24, 0, y + 24)
+    c.curve_to(-24, y + 24, -30, y, 0, y - 34)
+    fill(c, "#8fd8ff")
+
+
+def bigbone(c, t):
+    c.save()
+    c.rotate(-.5 + .05 * math.sin(t * 1.5))
+    for col, dy in (("#cdb284", 9), ("#f3e6c8", 0)):
+        limb(c, [(-130, dy), (130, dy)], 58, col)
+        for x in (-1, 1):
+            for y in (-1, 1):
+                d.circle(c, x * 156, y * 32 + dy, 43)
+                fill(c, col)
+    limb(c, [(-110, -14), (100, -14)], 10, "#ffffff")
+    c.restore()
+
+
+def wheel(c, t):
+    """One of the first wheels: three planks and two battens."""
+    c.save()
+    c.rotate(t * .5)
+    d.circle(c, 0, 0, 216)
+    fill(c, "#5f3626")
+    d.circle(c, 0, 0, 198)
+    fill(c, "#a86c44")
+    c.save()
+    d.circle(c, 0, 0, 198)
+    c.clip()
+    c.rectangle(-66, -200, 132, 400)
+    fill(c, "#c08552")
+    for x in (-66, 66):
+        limb(c, [(x, -200), (x, 200)], 8, "#5f3626")
+    for y in (-96, 96):
+        limb(c, [(-150, y), (150, y)], 30, "#7d4a30")
+    c.restore()
+    d.circle(c, 0, 0, 46)
+    fill(c, "#5f3626")
+    d.circle(c, 0, 0, 24)
+    fill(c, "#e0b27a")
+    c.restore()
+
+
+def piano(c, t):
+    d.rrect(c, -210, -170, 420, 330, 20)
+    fill(c, "#2a1a3d")
+    d.rrect(c, -190, -150, 380, 120, 12)
+    fill(c, "#4a2f66")
+    d.rrect(c, -226, 0, 452, 92, 12)
+    fill(c, "#3a2452")
+    for i in range(12):
+        down = 7 if int(t * 5) % 12 == (i * 5) % 12 else 0
+        d.rrect(c, -210 + i * 35, 8 + down, 32, 72, 5)
+        fill(c, "#ffffff" if not down else "#ffd98a")
+    for i in (0, 1, 3, 4, 5, 7, 8, 10):
+        d.rrect(c, -188 + i * 35, 6, 22, 44, 4)
+        fill(c, "#1b0b33")
+    for x in (-196, 176):
+        c.rectangle(x, 90, 22, 110)
+        fill(c, "#2a1a3d")
+    for i in range(2):                                           # notes
+        k = (t * .5 + i * .5) % 1
+        x, y = -60 + i * 110, -120 - 100 * k
+        d.circle(c, x, y, 15)
+        fill(c, "#ffd45c", 1 - k)
+        c.move_to(x + 13, y)
+        c.line_to(x + 13, y - 50)
+        d.stroke(c, rgb("#ffd45c"), 7, 1 - k)
+
+
+def midnight(c, t):
+    """A clock in the last few seconds before twelve; it waits there."""
+    d.circle(c, 0, 0, 226)
+    fill(c, "#ffc75f")
+    d.circle(c, 0, 0, 200)
+    fill(c, "#1c2454")
+    for i in range(12):
+        a = i * math.pi / 6
+        limb(c, [(176 * math.sin(a), -176 * math.cos(a)), (150 * math.sin(a), -150 * math.cos(a))], 13 if i % 3 == 0 else 7, "#fff0d8")
+    sec = 54 + min(int(t * 1.0), 5)
+    for turn, ln, w, col in ((-.012, 96, 19, "#ffffff"), (-.03, 142, 13, "#ffffff"), (sec / 60 * 2 * math.pi, 164, 6, "#ff5a6e")):
+        limb(c, [(0, 0), (ln * math.sin(turn), -ln * math.cos(turn))], w, col)
+    d.circle(c, 0, 0, 16)
+    fill(c, "#ff5a6e")
+
+
 THINGS = {f.__name__: f for f in (brain, alarm, cells, hourglass, coffee, drink, keys, coat, dolphin, bird, penguin, virus, photos, maze,
                                   wash, trophy, ball, bigsun, blacksun, orbit, earth, iceworld, jupiter, bee, rooster, sandwich, tomato, soup,
-                                  snowflake, wheat, snowwheat, cablecar, mirrors, volcano, worms, monster, breakfast)}
+                                  snowflake, wheat, snowwheat, cablecar, mirrors, volcano, worms, monster, breakfast, campfire, handprint, mammoth, sloth, puppy,
+                                  wolf, antelope, lion, footprints, needle, spear, raft, bone, dna, mothers, mudhouse, furcoat, bowl, bigbone, wheel,
+                                  piano, midnight)}
 
 
 def thing(c, name, x, y, r, t):
