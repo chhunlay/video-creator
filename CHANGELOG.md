@@ -1,5 +1,62 @@
 # Changelog
 
+## 0.15.0 - 2026-12-27
+
+### Added
+- Bold maps: sea with shallow coasts, countries that rise off the land, solid pins, and lights that keep running along
+  a route after it arrives, by day, at sunset or at night (`bg`).
+- Bold icons, discs, bars, pies, comparison cards, counters, timelines, headings and title cards with light and depth.
+
+### Changed
+- Maps in the bold style start in the sunset look instead of the classic dark one.
+
+## 0.14.0 - 2026-12-27
+
+### Added
+- `"style": "bold"`: a second look for every animation, with layered hills, light and shadow. Stories without it
+  are drawn exactly as before.
+- `story` scenes (bold style): a man, woman, child and elder who walk, talk, sit, point and wave in eight places, by
+  day, at sunset and at night, with moods, things in their hands and speech bubbles timed to the voice.
+
+## 0.13.3 - 2026-12-27
+
+### Fixed
+- Stopping `ytvc check` while it copied a scene left a cut-off video in `Pack Media` that later runs kept.
+
+## 0.13.2 - 2026-12-27
+
+### Fixed
+- The `sad` and `angry` faces had each other's eyebrows.
+
+## 0.13.1 - 2026-12-27
+
+### Fixed
+- Words the transcriber invents (a repeated last line, a stray word) no longer reach the captions of a story spoken
+  from `script.md`.
+
+## 0.13.0 - 2026-12-27
+
+### Added
+- 13 icons: candle, lamp, ship, letter, radio, tv, bell, bed, laptop, robot, hammer, moon, tap.
+- `"off": true` on an `icons` item crosses it out; `"carry"` on a `flow` picks what travels along it, or `none`.
+- Map routes can bend through unnamed `{"lat", "lon"}` points, e.g. to sail around a continent.
+
+### Changed
+- An `icons` scene with one item draws it larger.
+
+### Fixed
+- Word times could be up to a second early, so some cuts came before the previous sentence was over. Transcripts now
+  use whisper's precise timing. Older stories keep their transcripts; `ytvc listen --force` re-times them.
+- The transcriber sometimes left all punctuation out of a chapter.
+
+## 0.12.0 - 2026-12-27
+
+### Added
+- Animated maps: a `"map"` scene for `ytvc animate` with countries whose borders draw in and fill, places marked by
+  pins, and routes that travel between stops with an optional icon. The map frames its items by itself (also across the
+  Pacific), keeps labels apart, follows the voice with `"at"`, has a night look, and fills the tall frame in Shorts.
+- Map data from Natural Earth (public domain, today's borders), downloaded once and checked.
+
 ## 0.11.0 - 2026-12-27
 
 ### Added

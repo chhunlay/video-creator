@@ -2,27 +2,36 @@
 from ..errors import PackError
 
 BGS = ("sky", "plain", "city", "night")
+STYLES = ("classic", "bold")
+WHO = ("man", "woman", "child", "elder")
+ACTIONS = ("stand", "walk", "talk", "sit", "point", "wave")
+PLACES = ("home", "street", "shop", "office", "countryside", "ocean", "seabed", "space")
+TIMES = ("day", "sunset", "night")
 MOODS = ("happy", "sad", "think", "surprised", "angry")
 COLOR_NAMES = ("blue", "red", "green", "yellow", "purple", "orange", "navy", "grey")
 ICON_NAMES = (
     "coin", "cash", "bank", "house", "car", "shop", "card", "phone", "person", "people", "chart_up", "chart_down",
     "clock", "piggy", "gold", "shield", "lock", "question", "idea", "globe", "factory", "briefcase", "school",
     "heart", "warning", "check", "cross", "cart", "gift", "plane", "document", "calendar", "percent", "fire",
-    "tree", "star",
+    "tree", "star", "candle", "lamp", "ship", "letter", "radio", "tv", "bell", "bed", "laptop", "robot", "hammer",
+    "moon", "tap",
 )
 
 # type -> (required keys, optional keys, keys every item may have, item count range or None)
 TYPES = {
     "title": (("text",), ("sub", "bg"), None, None),
-    "icons": (("items",), ("title", "bg"), ("icon", "label", "at"), (1, 5)),
-    "flow": (("items",), ("title", "bg"), ("icon", "label", "at"), (2, 5)),
+    "icons": (("items",), ("title", "bg"), ("icon", "label", "at", "off"), (1, 5)),
+    "flow": (("items",), ("title", "bg", "carry"), ("icon", "label", "at"), (2, 5)),
     "compare": (("left", "right"), ("title", "bg"), ("icon", "label", "value", "at"), None),
     "bars": (("items",), ("title", "bg", "prefix", "suffix"), ("label", "value", "color", "at"), (1, 6)),
     "counter": (("value",), ("from", "prefix", "suffix", "label", "icon", "decimals", "bg"), None, None),
-    "person": ((), ("say", "mood", "icon", "title", "bg", "at"), None, None),
+    "person": ((), ("say", "mood", "icon", "title", "bg", "at", "who"), None, None),
     "pie": (("items",), ("title", "bg"), ("label", "value", "color", "at"), (2, 6)),
     "timeline": (("items",), ("title", "bg"), ("date", "label", "icon", "at"), (2, 6)),
     "place": (("icon",), ("title", "bg"), None, None),
+    "map": (("items",), ("title", "bg", "focus"),
+            ("country", "place", "route", "lat", "lon", "label", "color", "icon", "at"), (1, 8)),
+    "story": (("place",), ("time", "cast", "title"), None, None),
 }
 ITEM_NEEDS = {"icons": ("icon",), "flow": ("icon",), "compare": ("label",), "bars": ("label", "value"),
               "pie": ("label", "value"), "timeline": ("label",)}
@@ -39,16 +48,90 @@ def parts(spec):
         return [spec["left"], spec["right"]]
     if spec["type"] == "person":
         return [spec] if spec.get("say") else []
+    if spec["type"] == "story":
+        return [m for m in spec.get("cast", []) if m.get("say")]
     return list(spec.get("items", []))
 
 
-def validate(spec, where):
+def _coords(it, where):
+    if ("lat" in it) != ("lon" in it):
+        raise PackError(f"{where}: give both \"lat\" and \"lon\".")
+    for k, top in (("lat", 85), ("lon", 180)):
+        v = it.get(k, 0)
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not -top <= v <= top:
+            raise PackError(f"{where}: \"{k}\" must be a number from -{top} to {top}.")
+
+
+def _names(v):
+    return isinstance(v, list) and bool(v) and all(isinstance(x, str) and x.strip() for x in v)
+
+
+def _map_item(it, where):
+    if len({"country", "place", "route"} & set(it)) != 1:
+        raise PackError(f"{where} needs one of country, place or route.")
+    if "place" not in it and ("lat" in it or "lon" in it):
+        raise PackError(f"{where}: \"lat\" and \"lon\" only go with \"place\".")
+    if "icon" in it and "route" not in it:
+        raise PackError(f"{where}: \"icon\" only goes with \"route\" (it travels along it).")
+    if "country" in it and not _names(it["country"] if isinstance(it["country"], list) else [it["country"]]):
+        raise PackError(f"{where}: \"country\" must be a name, or a list of names to show as one.")
+    if "place" in it and not _names([it["place"]]):
+        raise PackError(f"{where}: \"place\" must be a name.")
+    _coords(it, where)
+    if "route" not in it:
+        return
+    if not isinstance(it["route"], list) or not 2 <= len(it["route"]) <= 8:
+        raise PackError(f"{where}: \"route\" must be a list of 2-8 stops.")
+    for n, stop in enumerate(it["route"], 1):
+        if isinstance(stop, dict) and set(stop) <= {"place", "lat", "lon"} and (
+                _names([stop["place"]]) if "place" in stop else stop):
+            _coords(stop, f"{where} stop {n}")
+        elif not _names([stop]):
+            raise PackError(f"{where} stop {n} must be a name or {{\"place\", \"lat\", \"lon\"}}.")
+    if any(isinstance(s, dict) and "place" not in s for s in (it["route"][0], it["route"][-1])):
+        raise PackError(f"{where}: the first and last stop of a route need a name.")
+
+
+def _one_of(value, allowed, what, where):
+    if value not in allowed:
+        raise PackError(f"{where}: unknown {what} \"{value}\" (use {', '.join(allowed)}).")
+
+
+def _story(spec, where):
+    _one_of(spec["place"], PLACES, "place", where)
+    _one_of(spec.get("time", "sunset"), TIMES, "time", where)
+    cast = spec.get("cast", [])
+    if not isinstance(cast, list) or not all(isinstance(m, dict) for m in cast):
+        raise PackError(f"{where}: \"cast\" must be a list like [{{\"who\": \"man\", \"do\": \"walk\"}}].")
+    if len(cast) > 3:
+        raise PackError(f"{where}: a story scene has room for at most 3 people, not {len(cast)}.")
+    for i, m in enumerate(cast, 1):
+        at = f"{where} person {i}"
+        extra = set(m) - {"who", "do", "mood", "holds", "say", "at", "face"}
+        if extra:
+            raise PackError(f"{at} doesn't use {', '.join(sorted(extra))}.")
+        if "who" not in m:
+            raise PackError(f"{at} needs \"who\" ({', '.join(WHO)}).")
+        _one_of(m["who"], WHO, "who", at)
+        _one_of(m.get("do", "stand"), ACTIONS, "do", at)
+        _one_of(m.get("mood", "happy"), MOODS, "mood", at)
+        _one_of(m.get("face", "left"), ("left", "right"), "face", at)
+        if "holds" in m:
+            _icon(m["holds"], at)
+        if "say" in m and (not isinstance(m["say"], str) or not m["say"].strip()):
+            raise PackError(f"{at}: \"say\" must be some words.")
+        if "at" in m and "say" not in m:
+            raise PackError(f"{at}: \"at\" needs \"say\" (it is when they speak).")
+
+
+def validate(spec, where, style="classic"):
     """
     Checks one "anim" entry and raises a plain-language PackError naming the problem.
 
     Parameters:
     spec (dict): The "anim" value of a scene in story.json.
     where (str): How to name the scene in messages, e.g. "Scene 4".
+    style (str): The story's style; some things only exist in "bold".
     """
     if not isinstance(spec, dict) or "type" not in spec:
         raise PackError(f"{where}: \"anim\" needs a \"type\" ({', '.join(TYPES)}).")
@@ -62,14 +145,25 @@ def validate(spec, where):
     extra = set(spec) - set(need) - set(opt) - {"type"}
     if extra:
         raise PackError(f"{where}: \"{kind}\" doesn't use {', '.join(sorted(extra))}.")
+    if style != "bold" and (kind == "story" or "who" in spec):
+        what = "a \"story\" animation" if kind == "story" else "\"who\""
+        raise PackError(f"{where}: {what} needs \"style\": \"bold\" at the top of story.json.")
+    if kind == "story":
+        _story(spec, where)
+    if "who" in spec:
+        _one_of(spec["who"], WHO, "who", where)
     if spec.get("bg", "sky") not in BGS:
         raise PackError(f"{where}: unknown bg \"{spec['bg']}\" (use {', '.join(BGS)}).")
     if kind == "person" and spec.get("mood", "happy") not in MOODS:
         raise PackError(f"{where}: unknown mood \"{spec['mood']}\" (use {', '.join(MOODS)}).")
     if "icon" in spec:
         _icon(spec["icon"], where)
+    if spec.get("carry", "none") != "none":
+        _icon(spec["carry"], where)
     if kind == "counter" and not isinstance(spec["value"], (int, float)):
         raise PackError(f"{where}: counter \"value\" must be a number.")
+    if kind == "map" and "focus" in spec and not _names(spec["focus"]):
+        raise PackError(f"{where}: \"focus\" must be a list of countries or places to frame.")
     if item_keys is None:
         return
     items = parts(spec)
@@ -84,6 +178,8 @@ def validate(spec, where):
         for k in ITEM_NEEDS.get(kind, ()):
             if k not in it:
                 raise PackError(f"{where}: item {i} needs \"{k}\".")
+        if kind == "map":
+            _map_item(it, f"{where} item {i}")
         if "icon" in it:
             _icon(it["icon"], f"{where} item {i}")
         if "color" in it and it["color"] not in COLOR_NAMES:

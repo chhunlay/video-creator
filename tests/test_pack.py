@@ -1,8 +1,10 @@
 import subprocess
+from pathlib import Path
 
+import pytest
 from PIL import Image
 
-from ytvc import pack
+from ytvc import media, pack
 
 
 def test_scene_number_from_generator_names():
@@ -49,3 +51,26 @@ def test_voice_file_picks_the_newest_take(tmp_path):
     assert pack.voice_file(tmp_path, 1).name == "Chapter 1 - take 10.wav"
     assert pack.voice_file(tmp_path, 12).name == "Chapter 12.wav"
     assert pack.voice_file(tmp_path, 3) is None
+
+
+def test_a_stopped_check_leaves_no_half_written_scene(tmp_path, monkeypatch):
+    out = tmp_path / "Pack Media"
+    out.mkdir()
+    (out / "Chapter 1.wav").write_bytes(b"x")
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=gray:s=320x180:r=30", "-t", "2",
+                    str(tmp_path / "Scene 1.mp4")], check=True)
+    real = media.run
+
+    def stopped(cmd):
+        if cmd[0] == "ffmpeg":
+            Path(cmd[-1]).write_bytes(b"half a video")
+            raise KeyboardInterrupt
+        return real(cmd)
+    monkeypatch.setattr(media, "run", stopped)
+    with pytest.raises(KeyboardInterrupt):
+        pack.check(tmp_path)
+    assert not (out / "Scene 001.mp4").exists()
+    monkeypatch.setattr(media, "run", real)
+    pack.check(tmp_path)
+    assert media.probe(out / "Scene 001.mp4")["frames"] >= 60
+    assert not list(out.glob(".making*"))

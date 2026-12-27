@@ -40,3 +40,10 @@ def test_skips_unchanged_and_remakes_changed_chapter(tmp_path):
     assert (pack / "Chapter 2.wav").read_bytes() == before            # the imported take is untouched
     assert pack_mod.voice_file(pack, 2).name == "Chapter 2 - take 2.wav"
     assert pack_mod.voice_file(pack, 1).name == "Chapter 1.wav"
+
+
+def test_spoken_text_leaves_out_the_voice_settings(tmp_path):
+    (tmp_path / "Script").mkdir()
+    (tmp_path / "Script" / "Chapter 2.txt").write_text("voice=am_michael speed=0.95\n\nHello there.\n\nBye.")
+    assert voice.spoken_text(tmp_path, 2) == "Hello there.\n\nBye."
+    assert voice.spoken_text(tmp_path, 3) is None

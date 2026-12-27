@@ -19,7 +19,7 @@
 - **`ytvc voice`**: speaks `script.md` with a free voice that runs on the Mac (Kokoro) and transcribes it.
 - **`ytvc draft`**: a first `story.json` (one scene per sentence) and a `Shot list.txt` for the pictures.
 - **`ytvc animate`**: draws the scenes that have an `"anim"` entry as flat-vector animations timed to the voice
-  (titles, icon rows, flows, comparisons, bar and pie charts, counters, a talking character, timelines, places).
+  (titles, icon rows, flows, comparisons, bar and pie charts, counters, a talking character, timelines, places, maps).
 - **`ytvc imagine`**: free AI pictures made on the Mac (FLUX.1 schnell) for scenes with an `"ai"` prompt.
 - **`ytvc check`**: copies the pack into `Pack Media/` with clean names (`Scene 001.jpg`, `Chapter 1.mp3`),
   gives every picture the same size, re-encodes videos so Premiere imports them, skips character sheets and
@@ -50,7 +50,7 @@ Tested by rebuilding *The Wrong Turn That Started WWI*: all 83 cuts within 0.3 s
 ```bash
 brew install ffmpeg whisper-cpp
 python3 -m venv .venv && .venv/bin/pip install -e '.[dev,voice,anim,ai]'
-.venv/bin/pytest            # 136 tests
+.venv/bin/pytest            # 299 tests
 ```
 
 The Inter font downloads into `fonts/` on the first build, the Kokoro voice model (~340 MB) into
@@ -87,6 +87,7 @@ story.json, else `catalog.json`, else the file's own tags; an unknown artist is 
    Next paragraph (a short pause is left between paragraphs) ...
    ```
 2. `ytvc voice "<folder>"`: the chapter voiceovers and their transcripts (about 15 s for a minute of speech).
+   Write years as words ("eighteen twenty five"): the voice reads "1825." as a plain number.
    Changing the voice, speed or text later makes a new take (`Chapter 1 - take 2.wav`); old takes stay untouched.
 3. `ytvc draft "<folder>"`: `story.json` + `Shot list.txt`; Claude adds labels, sounds and music.
 4. Animated video: Claude gives scenes an `"anim"` entry ([Animated scenes](#animated-scenes)), checks
@@ -178,8 +179,8 @@ exactly as long as the scene's slot. A scene that already has a file is skipped,
 | type | needs | also takes |
 |---|---|---|
 | `title` | `text` | `sub` |
-| `icons` | `items` (1–5): `icon`, `label` | `title` |
-| `flow` | `items` (2–5): `icon`, `label`; arrows grow between them, then a coin travels along | `title` |
+| `icons` | `items` (1–5): `icon`, `label`, `"off": true` crosses it out ("no phone") | `title` |
+| `flow` | `items` (2–5): `icon`, `label`; arrows grow between them, then a coin travels along | `title`, `carry` (another icon instead of the coin, or `none`) |
 | `compare` | `left`, `right`: `label`, `icon`, `value` (the right side appears second, with "VS") | `title` |
 | `bars` | `items` (1–6): `label`, `value` (number), `color` | `title`, `prefix`, `suffix` |
 | `counter` | `value` (counts up) | `from`, `prefix`, `suffix`, `label`, `icon`, `decimals` |
@@ -187,6 +188,7 @@ exactly as long as the scene's slot. A scene that already has a file is skipped,
 | `pie` | `items` (2–6): `label`, `value`, `color` | `title` |
 | `timeline` | `items` (2–6): `date`, `label`, `icon` | `title` |
 | `place` | `icon` (shown big, people walk past) | `title` |
+| `map` | `items` (1–8): countries, places and routes ([Maps](#maps)) | `title`, `focus` |
 
 - Every type takes `bg`: `sky`, `plain`, `city` or `night` (defaults: title/person `sky`, place `city`, others `plain`).
 - An item's `at` makes it appear when that phrase is spoken in the scene; items without `at` keep their order and
@@ -194,7 +196,52 @@ exactly as long as the scene's slot. A scene that already has a file is skipped,
 - `mood`: happy, sad, think, surprised, angry. `color`: blue, red, green, yellow, purple, orange, navy, grey.
 - Icons: coin, cash, bank, house, car, shop, card, phone, person, people, chart_up, chart_down, clock, piggy, gold,
   shield, lock, question, idea, globe, factory, briefcase, school, heart, warning, check, cross, cart, gift, plane,
-  document, calendar, percent, fire, tree, star.
+  document, calendar, percent, fire, tree, star, candle, lamp, ship, letter, radio, tv, bell, bed, laptop, robot,
+  hammer, moon, tap.
+
+### Bold style
+
+`"style": "bold"` at the top of story.json (next to `title`) draws every animation with rich colours, layered moving
+hills, light and shadow. Without it a story keeps the classic look. It also adds people who act out a scene:
+
+```json
+{"type": "story", "place": "home", "time": "night", "cast": [
+  {"who": "man", "do": "talk", "mood": "surprised", "say": "Who is that?", "at": "at the door"},
+  {"who": "elder", "do": "walk", "holds": "radio"}]}
+```
+
+- `place`: home, street, shop, office, countryside, ocean (a pier), seabed (with the internet cable), space.
+  `time`: day, sunset (default) or night. `title` is optional.
+- `cast`: up to 3 people, left to right. `who`: man, woman, child, elder. `do`: stand, walk, talk, sit, point, wave.
+  `mood` as below, `holds` any icon, `say` a speech bubble (`at`: the phrase that brings it up), `face`: left or right.
+- When everybody walks the same way outdoors the camera follows them; otherwise a walker comes in and stops.
+- The `person` type takes `who` too.
+- Icons, charts, cards and titles get light and depth. On maps, countries rise off the land and lights run along the
+  routes; `bg` picks the time: `sky` day, `plain` sunset (default), `night` night.
+
+### Maps
+
+```json
+{"type": "map", "title": "June 1914", "items": [
+  {"country": ["Austria", "Hungary"], "label": "Austria-Hungary", "color": "red", "at": "the empire"},
+  {"country": "Serbia", "at": "Serbia"},
+  {"route": ["Vienna", "Sarajevo"], "icon": "car", "at": "travelled"},
+  {"place": "Sarajevo", "at": "Sarajevo"}]}
+```
+
+- Each item is one of:
+  - `country`: its border draws in, then it fills. A list of countries shows as one, with one label.
+  - `place`: a pin drops on a city or country.
+  - `route`: a line travels through 2–8 stops, with an optional `icon` riding along.
+- The map frames all items by itself; `"focus": ["Portugal", "Turkey"]` frames something else. `"bg": "night"` is a dark map.
+- Names are the everyday English ones; a wrong name is refused with a suggestion. When several cities share a name the
+  biggest is used, or say which: `"Birmingham, Alabama"`. For old or small places give coordinates, also as a route
+  stop: `{"place": "Constantinople", "lat": 41.0, "lon": 28.9}`.
+- A route stop with only `lat` and `lon` has no dot or label: it bends the route, e.g. to sail around Africa.
+- **Borders are today's**, drawn as they are controlled in practice, which can differ from a country's own claims.
+  There are no historical borders: a list of modern countries only approximates an old empire.
+- The data is [Natural Earth](https://www.naturalearthdata.com/) (public domain, no credit needed), 8 MB downloaded
+  once into `~/Library/Application Support/ytvc/maps/`.
 
 ## Shorts and thumbnails
 
@@ -254,7 +301,7 @@ ytvc/outputs.py     changes, captions, description, credits, version number
 ytvc/feedback.py    Claude Updater panel feedback
 ytvc/build.py       build command
 ytvc/review.py      Review.html, the page to check before Premiere
-ytvc/anim/          animate: spec checks, drawing kit, icons, scene types, renderer; thumb.py thumbnails
+ytvc/anim/          animate: spec checks, drawing kit, icons, scene types, maps, renderer; thumb.py thumbnails
 ytvc/short.py       vertical Shorts cut from the long video
 ytvc/imagine.py     AI pictures (FLUX.1 schnell via mflux)
 docs/superpowers/   design spec and implementation plan

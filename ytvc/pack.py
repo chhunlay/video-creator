@@ -2,6 +2,7 @@
 import re
 import shutil
 from collections import Counter
+from contextlib import contextmanager
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
@@ -79,6 +80,18 @@ def scene_files(folder):
     return found
 
 
+@contextmanager
+def _finished(dst):
+    """
+    A name to write a file under that becomes dst only when it is complete.
+
+    `check` keeps files that exist, so one cut short by a stopped run would stay broken for good.
+    """
+    tmp = dst.with_name(f".making {dst.name}")
+    yield tmp
+    tmp.replace(dst)
+
+
 def _fix_video(src, dst):
     """Re-encode to what Premiere's XML import accepts: H.264 level 4.0, 30 fps, with an audio track."""
     info = media.probe(src)
@@ -144,7 +157,8 @@ def check(folder):
     for n, f in sorted(chapters.items()):
         dst = out / f"Chapter {n}{f.suffix.lower()}"
         if not dst.exists():
-            shutil.copy2(f, dst)
+            with _finished(dst) as tmp:
+                shutil.copy2(f, tmp)
 
     for f in folder.iterdir():
         if is_reference(f.name):
@@ -173,9 +187,11 @@ def check(folder):
                 if im.size != size:
                     warnings.append(f"Scene {n} was {im.size[0]}x{im.size[1]}, resized to {size[0]}x{size[1]}")
                     im = im.resize(size, Image.LANCZOS)
-                im.save(dst, quality=95)
+                with _finished(dst) as tmp:
+                    im.save(tmp, quality=95)
         else:
-            _fix_video(f, dst)
+            with _finished(dst) as tmp:
+                _fix_video(f, tmp)
 
     contact_sheet(placed, out / "Contact sheet.jpg")
     return warnings
