@@ -103,3 +103,33 @@ def test_shorts_fill_the_tall_frame(s):
     im = image(bold(s), size=(render.PW, render.PH), draw=render.draw_portrait_frame)
     for y in (5, render.PH - 5):
         assert max(im.getpixel((540, y))) > 0
+
+
+def test_maps_come_in_day_sunset_and_night():
+    looks = {image(bold(dict(SAMPLES["map"], **bg))).tobytes() for bg in ({}, {"bg": "sky"}, {"bg": "night"})}
+    assert len(looks) == 3
+
+
+def test_a_route_stays_alive_after_it_arrives():
+    """Lights keep running along the line, so a long scene does not freeze."""
+    s = bold({"type": "map", "items": [{"route": ["London", "New York"]}]})
+    a, b = (image(s, t, dur=9.0).crop((500, 150, 1400, 500)) for t in (7.0, 7.4))
+    changed = sum(max(abs(p - q) for p, q in zip(x, y)) > 60 for x, y in zip(a.get_flattened_data(), b.get_flattened_data()))
+    assert changed > 150
+
+
+@pytest.mark.parametrize("name", spec.ICON_NAMES)
+def test_bold_icons_have_light_and_shadow_but_the_same_outline(name):
+    import cairo
+
+    from ytvc.anim import icons, parts
+
+    def drawn(draw):
+        surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, 300, 300)
+        draw(cairo.Context(surf), name, 150, 150, 200)
+        surf.flush()
+        return Image.frombuffer("RGBA", (300, 300), bytes(surf.get_data()), "raw", "BGRA", 0, 1)
+    flat, lit = drawn(icons.icon), drawn(parts.icon)
+    off = max(abs(a - b) for a, b in zip(flat.getchannel("A").get_flattened_data(), lit.getchannel("A").get_flattened_data()))
+    assert off <= 3
+    assert flat.convert("RGB").tobytes() != lit.convert("RGB").tobytes()
