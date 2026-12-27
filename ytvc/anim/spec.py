@@ -5,9 +5,10 @@ BGS = ("sky", "plain", "city", "night")
 STYLES = ("classic", "bold")
 WHO = ("man", "woman", "child", "elder", "teen", "host", "scientist")
 ACTIONS = ("stand", "walk", "talk", "sit", "point", "wave")
-PLACES = ("home", "street", "shop", "office", "countryside", "ocean", "seabed", "space")
+PLACES = ("home", "street", "shop", "office", "countryside", "ocean", "seabed", "space",
+          "bedroom", "lab", "studio", "ice", "mind")
 TIMES = ("day", "sunset", "night")
-AURORA_PLACES = ("home", "street", "countryside", "ocean")      # where "time": "aurora" can be seen
+AURORA_PLACES = ("home", "street", "countryside", "ocean", "bedroom", "ice")      # where "time": "aurora" can be seen
 MOODS = ("happy", "sad", "think", "surprised", "angry")
 COLOR_NAMES = ("blue", "red", "green", "yellow", "purple", "orange", "navy", "grey")
 ICON_NAMES = (
