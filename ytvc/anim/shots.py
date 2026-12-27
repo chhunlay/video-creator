@@ -7,7 +7,7 @@ import cairo
 from . import cast, faces, pops, things
 from . import draw as d
 from . import parts
-from .cast import blob, d_mix, fill, rgb
+from .cast import blob, d_mix, fill, limb, rgb
 from .faces import squircle
 
 # middle and edge of a shot's ground
@@ -143,6 +143,50 @@ def _bed(c, t, spec, look, closed):
     c.restore()
 
 
+def _behind_the_wheel(c, t, spec, look, closed):
+    """Somebody sitting in a car, seen through the windscreen: at night, or by day with another tone."""
+    _ground(c, spec.get("tone", "navy"), 960, 420, 1300)
+    for q in (-1, 1) if spec.get("tone", "navy") == "navy" else ():          # lit windows of the houses behind, by night
+        for i, (x, y) in enumerate(((620, 250), (760, 250), (620, 380), (880, 330))):
+            c.rectangle(960 + q * x - 34, y, 68, 58)
+            fill(c, "#ffd27a", .5 if i % 2 else .22)
+    d.rrect(c, 640, 250, 640, 900, 120)                                      # the seat
+    fill(c, "#2a1f3f")
+    d.rrect(c, 770, 150, 380, 240, 80)
+    fill(c, "#352850")
+    faces.bust(c, 960, 500, 1.75, spec["who"], spec.get("wear"), 5 * math.sin(t * 1.4), mood=spec.get("mood", "calm"),
+               tired=spec.get("tired", 0), look=look, closed=closed, tilt=.02 * math.sin(t * .8) + (.05 if spec.get("mood") == "sad" else 0))
+    parts.glow(c, 960, 900, 460, "#8fc4ff", .22 + .02 * math.sin(t * 5))     # the light of a phone in the lap
+    c.save()                                                                 # the wheel
+    c.translate(960, 1050)
+    c.scale(1, .82)
+    d.circle(c, 0, 0, 300)
+    d.stroke(c, rgb("#150d26"), 54)
+    c.arc(0, 0, 300, math.pi * 1.15, math.pi * 1.6)
+    d.stroke(c, rgb("#4a3b6b"), 12)
+    for a in (math.pi * 1.0, 0, math.pi * .5):
+        limb(c, [(0, 0), (290 * math.cos(a), 290 * math.sin(a))], 44, "#150d26")
+    d.circle(c, 0, 0, 84)
+    fill(c, "#241838")
+    c.restore()
+    for q in (-1, 1):                                                        # hands on the wheel
+        d.circle(c, 960 + q * 262, 930, 46)
+        fill(c, faces.skin_of(spec["who"], spec.get("tired", 0))[0 if q > 0 else 1])
+    frame = "#4b1428" if spec.get("wear") != "yellow" else "#8a6420"
+    d.poly(c, [(0, 0), (1920, 0), (1920, 96), (0, 96)])                      # roof and pillars
+    fill(c, frame)
+    for q in (-1, 1):
+        d.poly(c, [(960 + q * 960, 0), (960 + q * 700, 90), (960 + q * 880, 1080), (960 + q * 960, 1080)])
+        fill(c, frame)
+        d.poly(c, [(960 + q * 720, 90), (960 + q * 700, 90), (960 + q * 880, 1080), (960 + q * 900, 1080)])
+        fill(c, "#7f2a45")
+    d.rrect(c, 850, 70, 220, 62, 24)
+    fill(c, "#150d26")
+    d.poly(c, [(420, 96), (560, 96), (340, 1080), (150, 1080)])              # light on the glass
+    fill(c, "#ffffff", .05)
+    _dark_edges(c, 960, 480, 420, 1200, .7)
+
+
 def face(c, t, dur, spec, reveals):
     """One person looking at the viewer: head and shoulders, just the eyes, in bed from above, or in a burst of shock."""
     tired, mood, shot = spec.get("tired", 0), spec.get("mood", "calm"), spec.get("shot", "bust")
@@ -153,6 +197,8 @@ def face(c, t, dur, spec, reveals):
         _eyes(c, t, spec, look, closed)
     elif shot == "bed":
         _bed(c, t, spec, look, closed)
+    elif shot == "car":
+        _behind_the_wheel(c, t, spec, look, closed)
     else:
         x = SIDE[_side(spec)]
         shake = 0

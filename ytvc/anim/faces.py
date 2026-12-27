@@ -10,7 +10,7 @@ from .cast import FURS, NEANDERTHALS, PALE, PEOPLE, blob, d_mix, fill, limb, rgb
 INK, MOUTH = "#1b0b33", "#6b1f3a"
 SHIRT = {"man": "#fff0d8", "woman": "#fff0d8", "child": "#ffffff", "elder": "#ffb03a", "teen": "#ffffff", "host": "#ffffff",
          "scientist": "#8fc0ee", "scholar": "#fff0d8", "lady": "#fff0d8", "neanderthal": "#fff0d8",
-         "neanderthalwoman": "#fff0d8"}
+         "neanderthalwoman": "#fff0d8", "neighbor": "#fff0d8", "janitor": "#c9d6f2", "girl": "#ffffff"}
 TIE = {"host": "#e23d52", "scientist": "#3a3560"}
 # mood: (inner end of the brow, outer end, height of the brows, bend of the mouth, its half width)
 MOODS = {"calm": (0, 0, -54, 3, 22), "happy": (-4, 2, -58, 20, 30), "sad": (-13, 9, -56, -12, 22),
@@ -118,6 +118,17 @@ def _hair_behind(c, who, hair, tired):
         fill(c, base)
         d.circle(c, 14, -190, 34)
         fill(c, hair[1])
+    if who == "girl":                                           # two tails
+        for q in (-1, 1):
+            blob(c, [(q * 110, -40), (q * 176, -50), (q * 196, 40), (q * 168, 128), (q * 132, 90), (q * 118, 20)])
+            fill(c, base)
+            d.circle(c, q * 128, -30, 20)
+            fill(c, "#ffd45c")
+    if who == "janitor":
+        for q in (-1, 1):
+            squircle(c, q * 114, -14, 30, 52)
+            fill(c, base)
+        return
     if who == "lady":                                           # curls beside the cheeks
         for q in (-1, 1):
             for y, r in ((10, 30), (52, 26), (88, 21)):
@@ -152,7 +163,7 @@ def _hair_behind(c, who, hair, tired):
 def _hairline(c, who, hair):
     """The hair that lies on the forehead; drawn inside the head."""
     c.move_to(150, -160)
-    if who in ("man", "woman"):
+    if who in ("man", "woman", "girl"):
         c.line_to(132, -34)
         c.curve_to(96, -58, 70, -74, 42, -70)
         c.curve_to(0, -60, -50, -42, -92, -46)
@@ -193,6 +204,34 @@ def _hair_top(c, who, hair, in_bed):
         blob(c, shape)
         across(c, -120, 140, (0, hair[0]), (.5, hair[0]), (1, hair[1] if who != "host" else d_mix(*hair, .4)))
         c.fill()
+    if who == "girl":
+        blob(c, [(-128, -40), (-116, -138), (0, -172), (116, -138), (132, -50), (92, -92), (0, -114), (-86, -84)])
+        across(c, -120, 140, (0, hair[0]), (.5, hair[0]), (1, hair[1]))
+        c.fill()
+    if who == "neighbor":                                       # curls under a knitted hat
+        for q in (-1, 1):
+            for y, r in ((-46, 26), (-14, 22)):
+                d.circle(c, q * 122, y, r)
+                fill(c, hair[0])
+        if in_bed:                                              # no hat in bed, so the curls go over the top
+            for x, y, r in ((-108, -84, 34), (-72, -118, 38), (-26, -136, 42), (26, -136, 42), (72, -118, 38), (108, -84, 34)):
+                d.circle(c, x, y, r)
+                fill(c, hair[0])
+        else:
+            d.circle(c, 0, -226, 34)
+            fill(c, "#ffc75f")
+            blob(c, [(-134, -76), (-122, -176), (0, -232), (122, -176), (134, -76), (0, -100)])
+            across(c, -120, 130, (0, "#1f6b64"), (.4, "#2f8f7a"), (1, "#5fc9a8"))
+            c.fill()
+            limb(c, [(-114, -84), (-50, -102), (50, -102), (114, -84)], 42, "#ffc75f")
+            for x in range(-100, 101, 25):
+                limb(c, [(x, -78 - 12 * (1 - abs(x) / 100)), (x, -104 - 12 * (1 - abs(x) / 100))], 5, "#e09a3a")
+    if who == "janitor" and not in_bed:                         # the cap
+        blob(c, [(-128, -80), (-116, -176), (0, -210), (116, -176), (128, -80), (0, -104)])
+        across(c, -120, 130, (0, "#2f4778"), (.4, "#3f5f9a"), (1, "#6f92d0"))
+        c.fill()
+        blob(c, [(-120, -92), (0, -122), (120, -92), (104, -62), (0, -78), (-104, -62)])
+        fill(c, "#2a3e6c")
     if who == "scholar":                                        # short curls
         for i in range(9):
             a = math.pi * (1.04 + i * .115)
@@ -269,7 +308,7 @@ def head(c, x, y, s, who, mood="calm", tired=0, look=(0, 0), closed=0.0, tilt=0.
     lid = max(lid, lid + (1 - lid) * closed)
     for q in (-1, 1):
         eye(c, q * 50, 2, 1, look, lid, tired, d_mix(base, dark, .55), mood == "surprised")
-    if who == "scientist" and not in_bed:
+    if who in ("scientist", "janitor") and not in_bed:
         for q in (-1, 1):
             squircle(c, q * 50, 2, 44, 46, 2.4)
             d.stroke(c, rgb("#2a1a4a"), 7)
@@ -297,6 +336,9 @@ def head(c, x, y, s, who, mood="calm", tired=0, look=(0, 0), closed=0.0, tilt=0.
         limb(c, [(22, -36), (88, -46)], 15, hair[0])
         blob(c, [(-24, 4), (24, 4), (44, 46), (0, 64), (-44, 46)])
         fill(c, d_mix(base, dark, .35))
+    if who == "janitor":                                        # stubble
+        blob(c, [(-122, 34), (-84, 66), (0, 62), (84, 66), (122, 34), (100, 116), (0, 152), (-100, 116)])
+        fill(c, hair[0], .7)
     if who == "neanderthal":                                    # a beard
         blob(c, [(-128, 20), (-92, 76), (0, 62), (92, 76), (128, 20), (112, 136), (0, 194), (-112, 136)])
         across(c, -120, 120, (0, hair[0]), (.6, hair[0]), (1, hair[1]))

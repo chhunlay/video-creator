@@ -6,12 +6,14 @@ from ..errors import PackError
 BGS = ("sky", "plain", "city", "night")
 STYLES = ("classic", "bold")
 WHO = ("man", "woman", "child", "elder", "teen", "host", "scientist", "scholar", "lady", "neanderthal",
-       "neanderthalwoman")
+       "neanderthalwoman", "neighbor", "janitor", "girl")
 CARRIED = ("child", "puppy")                       # somebody small on the arm, besides the icons a hand can hold
+HELD = ("coffee", "souppot", "broom")                 # things for a hand that are not icons
+CAR_COLORS = ("red", "green", "yellow", "blue", "white")
 ACTIONS = ("stand", "walk", "talk", "sit", "point", "wave")
 PLACES = ("home", "street", "shop", "office", "countryside", "ocean", "seabed", "space",
           "bedroom", "lab", "studio", "ice", "mind", "oldcity", "valley",
-          "savanna", "cave", "tundra", "village", "shore")
+          "savanna", "cave", "tundra", "village", "shore", "suburb")
 TIMES = ("day", "sunset", "night")
 SKY_TIMES = ("aurora", "dark", "frozen", "dim")      # northern lights; no Sun and no Moon; the same under snow; a Sun behind ash
 SKY_PLACES = ("home", "street", "countryside", "ocean", "bedroom", "ice", "oldcity", "valley")      # where those can be seen
@@ -20,12 +22,15 @@ POP_KEYS = {"day": {"text", "sub"}, "number": {"value", "prefix", "suffix", "sub
             "name": {"text", "sub"}}
 MOODS = ("happy", "sad", "think", "surprised", "angry")
 FACE_MOODS = MOODS + ("calm", "worried", "asleep")               # from the front there is room for more
-FACE_SHOTS = ("bust", "eyes", "bed", "burst")
+FACE_SHOTS = ("bust", "eyes", "bed", "burst", "car")
 THINGS = ("brain", "alarm", "cells", "hourglass", "coffee", "drink", "keys", "coat", "dolphin", "bird", "penguin", "virus", "photos",
           "maze", "wash", "trophy", "ball", "bigsun", "blacksun", "orbit", "earth", "iceworld", "jupiter", "bee", "rooster",
           "sandwich", "tomato", "soup", "snowflake", "wheat", "snowwheat", "cablecar", "mirrors", "volcano", "worms", "monster", "breakfast",
           "campfire", "handprint", "mammoth", "sloth", "puppy", "wolf", "antelope", "lion", "footprints", "needle", "spear", "raft",
-          "bone", "dna", "mothers", "mudhouse", "furcoat", "bowl", "bigbone", "wheel", "piano", "midnight")                      # what an "idea" or "split" can show besides the icons
+          "bone", "dna", "mothers", "mudhouse", "furcoat", "bowl", "bigbone", "wheel", "piano", "midnight",
+          "redcar", "greencar", "yellowcar", "bluecar", "towtruck", "souppot", "broom", "watch", "sneakers", "oldshoes", "jacket",
+          "tshirt", "sofa", "mansion", "sprout", "newspaper", "bathtub", "washer", "stones",
+          "whitecar", "pool", "elevator", "hospital", "woodpile", "pinnedcoat")                      # what an "idea" or "split" can show besides the icons
 LAMP_PLACES = ("home", "bedroom", "street", "cave")      # where "lights": false can be a power cut, or a fire that is out
 BOLD_ONLY = ("story", "face", "idea", "split", "alone")
 COLOR_NAMES = ("blue", "red", "green", "yellow", "purple", "orange", "navy", "grey")
@@ -52,7 +57,7 @@ TYPES = {
     "place": (("icon",), ("title", "bg"), None, None),
     "map": (("items",), ("title", "bg", "focus"),
             ("country", "place", "route", "lat", "lon", "label", "color", "icon", "at"), (1, 8)),
-    "story": (("place",), ("time", "cast", "title", "view", "lights", "hands"), None, None),
+    "story": (("place",), ("time", "cast", "title", "view", "lights", "hands", "cars"), None, None),
     "face": (("who",), ("mood", "tired", "shot", "look", "side", "wear", "tone", "clock", "title"), None, None),
     "idea": (("thing",), ("label", "tone", "title"), None, None),
     "split": (("items",), ("title",), ("thing", "who", "mood", "tired", "wear", "tone", "label", "at"), (2, 3)),
@@ -68,7 +73,7 @@ def _icon(name, where):
 
 
 def _holds(name, where):
-    if name not in CARRIED:
+    if name not in CARRIED + HELD:
         _icon(name, where)
 
 
@@ -203,6 +208,10 @@ def _story(spec, where):
         raise PackError(f"{where}: \"lights\" must be true or false, and the place one of {', '.join(LAMP_PLACES)}.")
     if "hands" in spec and (not isinstance(spec["hands"], bool) or spec["place"] != "cave"):
         raise PackError(f"{where}: \"hands\" (the prints on the wall) must be true or false, and the place a cave.")
+    cars = spec.get("cars", [])
+    if "cars" in spec and (spec["place"] != "suburb" or not isinstance(cars, list) or len(cars) != 2
+                           or not all(x is None or x in CAR_COLORS for x in cars)):
+        raise PackError(f"{where}: \"cars\" must be two of {', '.join(CAR_COLORS)} or null (left and right), and the place suburb.")
     cast = spec.get("cast", [])
     if not isinstance(cast, list) or not all(isinstance(m, dict) for m in cast):
         raise PackError(f"{where}: \"cast\" must be a list like [{{\"who\": \"man\", \"do\": \"walk\"}}].")

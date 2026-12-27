@@ -1388,11 +1388,556 @@ def midnight(c, t):
     fill(c, "#ff5a6e")
 
 
+# ------------------------------------------------------------------ two neighbours
+CARS = {"red": ("#e23d46", "#a8263f", "#ff8078"), "green": ("#5f9a62", "#43734f", "#8fc48a"),
+        "yellow": ("#e8b43a", "#b9822c", "#ffd97a"), "blue": ("#3f7be0", "#2a53a8", "#86b4ff"),
+        "white": ("#e6e9f7", "#aab0d2", "#ffffff")}
+
+
+def car(c, t, col, running=True):
+    """A car from the side, about 480 wide with its wheels at 100: the green and yellow ones are old."""
+    base, dark, lit = CARS[col]
+    old = col in ("green", "yellow")
+    shake = 2 * math.sin(t * 30) if old and running else 0
+    c.save()
+    c.scale(1, .16)
+    d.circle(c, 0, 108 / .16, 250)
+    c.restore()
+    fill(c, "#12062b", .35)
+    if old and running:                                          # it coughs
+        for i in range(3):
+            k = (t * .6 + i / 3) % 1
+            d.circle(c, -236 - 80 * k, 62 - 30 * k, 9 + 24 * k)
+            fill(c, "#8b86a5", .55 * (1 - k))
+    c.save()
+    c.translate(0, shake)
+    if old:
+        roof = [(-150, -20), (-128, -118), (-90, -128), (76, -128), (104, -112), (142, -20)]
+        body = [(-216, -26), (-60, -34), (150, -30), (214, -8), (220, 62), (-222, 62)]
+    else:
+        roof = [(-168, -22), (-96, -104), (-30, -122), (48, -114), (150, -24)]
+        body = [(-236, -34), (-150, -42), (120, -36), (226, -2), (244, 60), (-240, 62)]
+    d.poly(c, roof)
+    fill(c, dark)
+    for x0, x1 in ((-118, -14), (4, 100)):
+        d.poly(c, [(x0 if x0 > -100 or old else x0 + 6, -28), (max(x0 + 8, -112 if old else -84), -102), (min(x1, 72 if old else 44), -102), (x1 + (12 if x1 > 50 else 0), -28)])
+        fill(c, "#bfe4ff")
+        d.poly(c, [(x0 + 34, -28), (x0 + 58, -102), (x0 + 74, -102), (x0 + 50, -28)])
+        fill(c, "#ffffff", .5)
+    blob(c, body)
+    fill(c, base)
+    c.save()
+    blob(c, body)
+    c.clip()
+    c.rectangle(-260, 30, 520, 50)
+    fill(c, dark)
+    c.rectangle(-260, -46, 520, 18)
+    fill(c, lit)
+    if old:
+        for x, y, r in ((-170, 34, 17), (-150, 42, 11), (150, 30, 14), (30, 46, 12)):   # rust
+            d.circle(c, x, y, r)
+            fill(c, "#9a5534", .8)
+    if col == "yellow":                                          # a door from another car
+        c.rectangle(-6, -60, 108, 118)
+        fill(c, "#5f9ad0")
+    c.restore()
+    c.move_to(-8, -34)
+    c.line_to(-8, 44)
+    d.stroke(c, rgb(dark), 4)
+    limb(c, [(16, -8), (42, -8)], 7, dark if old else "#ffffff")
+    d.circle(c, 212, 8, 14)
+    fill(c, "#fff3b8")
+    c.rectangle(-232, -8, 14, 26)
+    fill(c, "#ff5a5f" if not old else "#8a2f3a")
+    c.restore()
+    for x in (-134, 138):
+        d.circle(c, x, 62, 47)
+        fill(c, "#1b1230")
+        d.circle(c, x, 62, 27)
+        fill(c, "#e6e9ff" if not old else "#8b86a5")
+        for i in range(5):
+            a = i * 2 * math.pi / 5
+            limb(c, [(x, 62), (x + 22 * math.cos(a), 62 + 22 * math.sin(a))], 5, "#6b6a90")
+    if col in ("red", "blue"):                                   # it shines
+        k = (t * .5) % 1.6
+        if k < 1:
+            parts.glow(c, -150 + 330 * k, -40, 50, "#ffffff", .8 * math.sin(math.pi * k))
+
+
+def redcar(c, t):
+    car(c, t, "red")
+
+
+def greencar(c, t):
+    car(c, t, "green")
+
+
+def yellowcar(c, t):
+    car(c, t, "yellow")
+
+
+def bluecar(c, t):
+    car(c, t, "blue")
+
+
+def whitecar(c, t):
+    car(c, t, "white")
+
+
+def towtruck(c, t):
+    """The red car is taken away."""
+    c.save()
+    c.translate(3 * math.sin(t * 9), 0)
+    c.save()
+    c.translate(-104, -34)
+    c.rotate(-.10)
+    c.scale(.56, .56)
+    car(c, 0, "red")
+    c.restore()
+    c.rectangle(-238, 36, 330, 28)
+    fill(c, "#3f3568")
+    solid(c, [(84, -96), (176, -96), (232, -10), (240, 66), (84, 66)], ("#f2a93b", "#c97a2c", "#ffd27a"), [(100, 0)], [(210, 0)])
+    d.poly(c, [(118, -72), (168, -72), (206, -12), (118, -12)])
+    fill(c, "#bfe4ff")
+    d.rrect(c, 104, -124, 56, 26, 8)
+    fill(c, "#ff5a5f" if int(t * 4) % 2 else "#ffd45c")
+    for x in (-170, -80, 168):
+        d.circle(c, x, 84, 40)
+        fill(c, "#1b1230")
+        d.circle(c, x, 84, 18)
+        fill(c, "#8b86a5")
+    c.restore()
+
+
+def souppot(c, t):
+    for i in range(3):                                           # steam
+        c.move_to(-70 + i * 70, -110)
+        c.curve_to(-100 + i * 70 + 14 * math.sin(t * 2 + i), -160, -40 + i * 70, -190, -70 + i * 70 + 10 * math.sin(t * 2 + i), -240)
+        d.stroke(c, rgb("#ffffff"), 13, .45)
+    for q in (-1, 1):
+        d.rrect(c, q * 205 - 38, -34, 76, 40, 18)
+        fill(c, "#2f3a5a")
+    d.rrect(c, -190, -84, 380, 270, 54)
+    fill(c, "#d9483f")
+    c.save()
+    d.rrect(c, -190, -84, 380, 270, 54)
+    c.clip()
+    c.rectangle(-200, -90, 60, 300)
+    fill(c, "#a8303a")
+    c.rectangle(112, -90, 40, 300)
+    fill(c, "#ff8a78")
+    c.restore()
+    for w, h, col in ((200, 44, "#b8343a"), (174, 34, "#f2a93b")):
+        c.save()
+        c.translate(0, -84)
+        c.scale(1, h / w)
+        d.circle(c, 0, 0, w)
+        c.restore()
+        fill(c, col)
+    for x, y, col in ((-90, -86, "#e4572e"), (-20, -74, "#5fae5a"), (54, -92, "#e4572e"), (110, -80, "#fff0d8")):
+        d.circle(c, x, y + 3 * math.sin(t * 2 + x), 15)
+        fill(c, col)
+
+
+def broom(c, t):
+    c.save()
+    c.rotate(.22 + .06 * math.sin(t * 2.2))
+    limb(c, [(0, -240), (0, 90)], 21, "#b9824f")
+    limb(c, [(-4, -236), (-4, 86)], 6, "#e0b27a")
+    d.poly(c, [(-34, 84), (34, 84), (92, 236), (-92, 236)])
+    fill(c, "#e8b43a")
+    for i in range(7):
+        limb(c, [(-24 + i * 8, 110), (-72 + i * 24, 232)], 5, "#b9822c")
+    c.rectangle(-40, 76, 80, 26)
+    fill(c, "#d9483f")
+    c.restore()
+
+
+def watch(c, t):
+    for y0, y1 in ((-256, -110), (110, 256)):
+        d.rrect(c, -62, y0, 124, y1 - y0, 22)
+        fill(c, "#e0a63a")
+        for i in range(4):
+            c.rectangle(-62, y0 + 20 + i * 34, 124, 7)
+            fill(c, "#b57a28")
+    d.circle(c, 0, 0, 158)
+    fill(c, "#ffd45c")
+    d.circle(c, 0, 0, 128)
+    fill(c, "#1c2454")
+    for i in range(12):
+        a = i * math.pi / 6
+        limb(c, [(110 * math.sin(a), -110 * math.cos(a)), (94 * math.sin(a), -94 * math.cos(a))], 8, "#ffd45c")
+    for a, ln, w, col in ((1.0, 58, 13, "#ffffff"), (-.9, 84, 9, "#ffffff"), (t, 96, 4, "#ff5a6e")):
+        limb(c, [(0, 0), (ln * math.sin(a), -ln * math.cos(a))], w, col)
+    k = (t * .6) % 1.5
+    if k < 1:
+        parts.glow(c, 90, -90, 90, "#ffffff", math.sin(math.pi * k))
+
+
+def _shoe(c, x, y, s, up, sole, lace):
+    c.save()
+    c.translate(x, y)
+    c.scale(s, s)
+    blob(c, [(-170, -110), (-60, -120), (10, -50), (130, -20), (196, 40), (190, 90), (-180, 90), (-186, 0)])
+    fill(c, up)
+    d.rrect(c, -188, 66, 386, 42, 18)
+    fill(c, sole)
+    for i in range(3):
+        limb(c, [(-46 + i * 38, -82 + i * 30), (-10 + i * 40, -96 + i * 30)], 11, lace)
+    c.restore()
+
+
+def sneakers(c, t):
+    k = 5 * math.sin(t * 1.6)
+    _shoe(c, 36, -66 + k, .9, "#dfe6fb", "#b9c4ea", "#8fa2dc")
+    _shoe(c, -30, 78 + k, 1.0, "#ffffff", "#d5def8", "#ff5a6e")
+    for i, (x, y) in enumerate(((-190, -110), (196, -30), (150, -170))):
+        a = max(0, math.sin(t * 3 + i * 2))
+        limb(c, [(x - 20 * a, y), (x + 20 * a, y)], 6, "#fff3b8")
+        limb(c, [(x, y - 20 * a), (x, y + 20 * a)], 6, "#fff3b8")
+
+
+def oldshoes(c, t):
+    _shoe(c, 36, -66, .9, "#7a5238", "#4a3024", "#c9a27a")
+    _shoe(c, -30, 78, 1.0, "#94684a", "#5a3a2a", "#e0c09a")
+    d.circle(c, 92, 92, 26)                                      # a hole with a toe
+    fill(c, "#3a2018")
+    d.circle(c, 96, 92 + 3 * math.sin(t * 3), 16)
+    fill(c, "#f2b48c")
+    limb(c, [(-150, 40), (-110, 60), (-130, 20)], 6, "#5a3a2a")
+
+
+def jacket(c, t):
+    """The old grey jacket: one button is missing."""
+    c.save()
+    c.rotate(.025 * math.sin(t * 1.3))
+    for q in (-1, 1):
+        limb(c, [(q * 96, -130), (q * 168, 10), (q * 176, 130)], 72, "#6b6e86" if q < 0 else "#8f93a8")
+    solid(c, [(-116, -180), (116, -180), (134, 0), (140, 210), (-140, 210), (-134, 0)], ("#8f93a8", "#6b6e86", "#b9bdd0"),
+          [(-66, 0)], [(80, 0)])
+    d.poly(c, [(-60, -186), (60, -186), (0, -70)])
+    fill(c, "#fff0d8")
+    for q in (-1, 1):
+        d.poly(c, [(q * 62, -190), (q * 92, -150), (q * 4, -52)])
+        fill(c, "#5a5d75")
+    limb(c, [(0, -60), (0, 206)], 6, "#5a5d75")
+    for y in (-20, 130):
+        d.circle(c, 22, y, 14)
+        fill(c, "#3a3f5a")
+    sway = 5 * math.sin(t * 2)
+    c.move_to(22, 50)                                            # only the thread is left
+    c.curve_to(30, 64, 12 + sway, 74, 24 + sway, 96)
+    d.stroke(c, rgb("#ffffff"), 5)
+    d.rrect(c, -108, 70, 72, 72, 8)
+    fill(c, "#b5836a")
+    for i in range(4):
+        limb(c, [(-112, 82 + i * 16), (-102, 82 + i * 16)], 5, "#fff0d8")
+        limb(c, [(-42, 82 + i * 16), (-32, 82 + i * 16)], 5, "#fff0d8")
+    c.restore()
+
+
+def tshirt(c, t):
+    """A T-shirt with the big face of a singer nobody in particular."""
+    c.save()
+    c.rotate(.03 * math.sin(t * 1.5))
+    d.poly(c, [(-90, -190), (90, -190), (232, -110), (186, -6), (130, -34), (130, 216), (-130, 216), (-130, -34), (-186, -6), (-232, -110)])
+    c.set_line_join(cairo.LINE_JOIN_ROUND)
+    fill(c, "#ff8a3d")
+    c.save()
+    c.scale(1, .5)
+    d.circle(c, 0, -380, 62)
+    c.restore()
+    fill(c, "#c95a2a")
+    blob(c, [(-92, -40), (-60, -118), (60, -118), (96, -40), (84, 70), (-84, 70)])       # big hair
+    fill(c, "#5a2f1c")
+    blob(c, [(-62, -52), (62, -52), (60, 60), (0, 118), (-60, 60)])
+    fill(c, "#f5c09a")
+    for q in (-1, 1):
+        d.rrect(c, q * 30 - 25, -26, 50, 34, 12)
+        fill(c, "#1b0b33")
+    limb(c, [(-10, -14), (10, -14)], 6, "#1b0b33")
+    c.move_to(-26, 56)
+    c.curve_to(-14, 78, 14, 78, 26, 56)
+    c.close_path()
+    fill(c, "#ffffff")
+    for i in range(3):
+        a = max(0, math.sin(t * 3 + i * 2))
+        d.circle(c, (-84, 88, 60)[i], (150, 130, 180)[i], 10 * a)
+        fill(c, "#ffe27a")
+    c.restore()
+
+
+def sofa(c, t):
+    d.rrect(c, -216, -112, 432, 210, 56)
+    fill(c, "#2a7f8a")
+    for x in (-196, 6):
+        d.rrect(c, x, -86, 190, 140, 34)
+        fill(c, "#3fa3a8")
+    for x in (-196, 6):
+        d.rrect(c, x, 26, 190, 78, 24)
+        fill(c, "#5fc4c0")
+    for x in (-246, 176):
+        d.rrect(c, x, -30, 70, 160, 32)
+        fill(c, "#247078")
+    for x in (-206, 180):
+        c.rectangle(x, 126, 24, 44)
+        fill(c, "#5a3328")
+
+
+def mansion(c, t):
+    c.rectangle(-240, -56, 480, 230)
+    fill(c, "#efe6d6")
+    c.rectangle(150, -56, 90, 230)
+    fill(c, "#cfc0a6")
+    d.poly(c, [(-256, -56), (-200, -124), (200, -124), (256, -56)])
+    fill(c, "#6b4a7a")
+    d.poly(c, [(-92, -70), (0, -160), (92, -70)])
+    fill(c, "#fffaf0")
+    for x in (-74, -28, 28, 74):
+        c.rectangle(x - 9, -66, 18, 240)
+        fill(c, "#ffffff")
+    for i, x in enumerate((-216, -156, 118, 178)):
+        for y in (-26, 70):
+            on = math.sin(t * .8 + i * 2 + y) > -.3
+            c.rectangle(x, y, 38, 58)
+            fill(c, "#ffd27a" if on else "#5a4a6b")
+    d.rrect(c, -17, 74, 34, 100, 12)
+    fill(c, "#8a3f35")
+    c.save()                                                     # one of the pools
+    c.translate(-110, 208)
+    c.scale(1, .24)
+    d.circle(c, 0, 0, 110)
+    c.restore()
+    fill(c, "#58b4f0")
+
+
+def sprout(c, t):
+    """A plant that grows coins."""
+    k = min(1, .35 + t * .22)
+    d.poly(c, [(-92, 90), (92, 90), (68, 222), (-68, 222)])
+    fill(c, "#c9683f")
+    d.rrect(c, -106, 62, 212, 48, 12)
+    fill(c, "#e4875a")
+    h = 270 * k
+    c.move_to(0, 64)
+    c.curve_to(-16, 64 - h * .4, 18, 64 - h * .7, 0, 64 - h)
+    d.stroke(c, rgb("#3f9a55"), 17)
+    for i, (q, y) in enumerate(((-1, .30), (1, .48), (-1, .68), (1, .86))):
+        g = max(0, min(1, (k - y * .8) * 4))
+        yy, x = 64 - h * y, q * 92 * g
+        blob(c, [(0, yy), (x * .4, yy - 34 * g), (x, yy - 26 * g), (x * .5, yy + 8 * g)])
+        fill(c, "#5fc46a")
+        d.circle(c, x * 1.25, yy - 30 * g + 4 * math.sin(t * 2 + i), 31 * g)
+        fill(c, "#e09a2c")
+        d.circle(c, x * 1.25, yy - 30 * g + 4 * math.sin(t * 2 + i), 22 * g)
+        fill(c, "#ffd45c")
+
+
+def newspaper(c, t):
+    c.save()
+    c.rotate(-.06 + .02 * math.sin(t * 1.4))
+    d.rrect(c, -180, -210, 372, 430, 8)
+    fill(c, "#cfc6b4")
+    d.rrect(c, -192, -222, 372, 430, 8)
+    fill(c, "#fbf5e6")
+    c.rectangle(-164, -192, 316, 48)
+    fill(c, "#2a2438")
+    for i in range(9):
+        c.rectangle(-164, -118 + i * 34, 144, 12)
+        c.rectangle(8, 60 + i * 34 if i < 4 else 60, 144, 12)
+        fill(c, "#b8ae9c")
+    d.rrect(c, 8, -118, 144, 150, 6)
+    fill(c, "#e6dcc8")
+    limb(c, [(20, 10), (52, -28), (82, -8), (138, -92)], 11, "#2f9a6a")
+    c.restore()
+
+
+def bathtub(c, t):
+    for i in range(12):
+        r = random.Random(i)
+        d.circle(c, -170 + i * 31, -56 + r.uniform(-20, 12) + 4 * math.sin(t * 2 + i), r.uniform(26, 46))
+        fill(c, "#ffffff" if i % 3 else "#d5ecff")
+    blob(c, [(-236, -50), (236, -50), (224, 80), (160, 150), (-160, 150), (-224, 80)])
+    fill(c, "#ffffff")
+    d.rrect(c, -250, -66, 500, 40, 20)
+    fill(c, "#e3e8fb")
+    for x in (-150, 126):
+        d.rrect(c, x, 128, 32, 58, 12)
+        fill(c, "#ffc75f")
+    limb(c, [(206, -70), (206, -170), (150, -170), (150, -136)], 20, "#ffc75f")
+    k = (t * 1.1) % 1
+    d.circle(c, 150, -120 + 60 * k, 9)
+    fill(c, "#8fd8ff", 1 - k)
+
+
+def washer(c, t):
+    """A washing machine that breaks: it shakes and leaks."""
+    c.save()
+    c.translate(4 * math.sin(t * 24), 0)
+    d.rrect(c, -176, -210, 352, 400, 24)
+    fill(c, "#eef1ff")
+    c.rectangle(-176, -140, 352, 8)
+    fill(c, "#c5cbea")
+    d.circle(c, 116, -176, 17)
+    fill(c, "#ff5a5f" if int(t * 3) % 2 else "#8a2f3a")
+    d.rrect(c, -146, -192, 130, 34, 8)
+    fill(c, "#c5cbea")
+    d.circle(c, 0, 30, 126)
+    fill(c, "#8f98c8")
+    d.circle(c, 0, 30, 98)
+    fill(c, "#2a5fa8")
+    for i, col in enumerate(("#ff7f9f", "#ffd45c", "#86ecb4")):
+        a = t * 5 + i * 2.1
+        d.circle(c, 52 * math.cos(a), 40 + 46 * math.sin(a), 30)
+        fill(c, col)
+    c.restore()
+    blob(c, [(-210, 206), (-90, 184), (120, 190), (236, 210), (110, 232), (-110, 230)])
+    fill(c, "#58b4f0")
+
+
+def stones(c, t):
+    """A heap of small stones, each with its price: small payments that weigh a lot together."""
+    n = min(15, 3 + int(t * 5))
+    spots = [(-190 + i * 76, 176) for i in range(6)] + [(-152 + i * 76, 106) for i in range(5)] + [(-76 + i * 76, 36) for i in range(3)] + [(0, -34)]
+    for i, (x, y) in enumerate(spots[:n]):
+        r = random.Random(i + 2)
+        base = ("#8f88b0", "#7d769e", "#a39cc4")[i % 3]
+        blob(c, [(x - 46, y + 30), (x - 40, y - 22), (x + r.uniform(-8, 12), y - 42), (x + 42, y - 18), (x + 46, y + 30)])
+        fill(c, base)
+        blob(c, [(x - 22, y - 16), (x, y - 32), (x + 24, y - 16), (x, y - 8)])
+        fill(c, "#ffffff", .22)
+        d.text(c, "$", x, y + 6, 36, col=rgb("#ffe27a"))
+
+
+def pool(c, t):
+    """A swimming pool seen from the side and a little from above."""
+    d.poly(c, [(-170, -80), (190, -80), (256, 130), (-256, 130)])
+    fill(c, "#f6ead2")
+    c.save()
+    d.poly(c, [(-142, -56), (162, -56), (214, 104), (-214, 104)])
+    fill(c, "#3fa9ee")
+    d.poly(c, [(-142, -56), (162, -56), (214, 104), (-214, 104)])
+    c.clip()
+    for i in range(5):
+        y, a = -34 + i * 30, t * 1.6 + i
+        c.move_to(-230, y)
+        for k in range(6):
+            x = -230 + k * 80
+            c.curve_to(x + 26, y - 12 + 4 * math.sin(a), x + 54, y + 12 + 4 * math.sin(a), x + 80, y)
+        d.stroke(c, rgb("#bfe9ff"), 7, .8)
+    c.restore()
+    for x in (108, 158):                                         # the ladder
+        c.move_to(x, 30)
+        c.line_to(x, -100)
+        c.curve_to(x, -140, x + 38, -140, x + 38, -96)
+        d.stroke(c, rgb("#e6e9ff"), 11)
+    for y in (-60, -20):
+        limb(c, [(108, y), (158, y)], 9, "#e6e9ff")
+    y = 34 + 6 * math.sin(t * 1.6)
+    d.circle(c, -92, y, 40)
+    d.stroke(c, rgb("#ff5a6e"), 22)
+    c.arc(-92, y, 40, -.4, .5)
+    d.stroke(c, rgb("#ffffff"), 22)
+
+
+def elevator(c, t):
+    """An elevator whose doors open and close."""
+    c.rectangle(-160, -200, 320, 400)
+    fill(c, "#6b5a94")
+    c.rectangle(-126, -150, 252, 350)
+    fill(c, "#ffe2a0")
+    limb(c, [(-90, 80), (90, 80)], 10, "#c98a3d")
+    k = 104 * (.5 - .5 * math.cos(t * 1.6))
+    c.save()
+    c.rectangle(-126, -150, 252, 350)
+    c.clip()
+    for q in (-1, 1):
+        c.rectangle(q * k + (-126 if q < 0 else 0), -150, 126, 350)
+        fill(c, "#c5cbea" if q < 0 else "#aab0d2")
+        c.rectangle(q * k + (-10 if q < 0 else 0), -150, 10, 350)
+        fill(c, "#7f86b5")
+    c.restore()
+    d.rrect(c, -44, -190, 88, 30, 8)
+    fill(c, "#1b1230")
+    d.poly(c, [(-14, -166), (14, -166), (0, -184)])
+    fill(c, "#ffd45c")
+    d.circle(c, 144, 30, 9)
+    fill(c, "#ffd45c")
+
+
+def hospital(c, t):
+    c.rectangle(-230, -40, 460, 230)
+    fill(c, "#dfe6fb")
+    c.rectangle(-110, -170, 220, 360)
+    fill(c, "#ffffff")
+    c.rectangle(70, -170, 40, 360)
+    fill(c, "#c9d3f2")
+    c.rectangle(-122, -184, 244, 20)
+    fill(c, "#2f9a8a")
+    d.rrect(c, -46, -142, 92, 84, 14)
+    fill(c, "#2f9a8a")
+    d.text(c, "H", 0, -100, 66, col=rgb("#ffffff"))
+    for i, (x, y) in enumerate([(q * x, y) for q in (-1, 1) for x in (150, 200) for y in (-4, 66)] + [(-70, -24), (0, -24), (70, -24)]):
+        c.rectangle(x - 16, y, 32, 42)
+        fill(c, "#ffd27a" if math.sin(t * .7 + i * 1.9) > -.4 else "#7f9ad0")
+    d.rrect(c, -44, 84, 88, 106, 8)
+    fill(c, "#7fc4f0")
+    limb(c, [(0, 90), (0, 188)], 6, "#ffffff")
+
+
+def woodpile(c, t):
+    """Cut wood with an axe in it."""
+    spots = [(-150 + i * 100, 140) for i in range(4)] + [(-100 + i * 100, 54) for i in range(3)]
+    for i, (x, y) in enumerate(spots):
+        d.circle(c, x, y, 50)
+        fill(c, "#7a4a2c")
+        d.circle(c, x, y, 39)
+        fill(c, "#e6b57c")
+        for r in (26, 13):
+            d.circle(c, x, y, r)
+            d.stroke(c, rgb("#c28a52"), 5)
+    c.save()
+    c.translate(0, 6)
+    c.rotate(.5 + .02 * math.sin(t * 2))
+    limb(c, [(0, -10), (0, -210)], 20, "#b9824f")
+    blob(c, [(-12, -34), (52, -44), (78, 18), (40, 10), (-12, 14)])
+    fill(c, "#c5cbea")
+    c.restore()
+
+
+def pinnedcoat(c, t):
+    """An old brown coat that is closed with safety pins."""
+    c.save()
+    c.rotate(.025 * math.sin(t * 1.3))
+    for q in (-1, 1):
+        limb(c, [(q * 96, -130), (q * 168, 10), (q * 176, 130)], 72, "#74553b" if q < 0 else "#9a7650")
+    solid(c, [(-116, -180), (116, -180), (134, 0), (146, 222), (-146, 222), (-134, 0)], ("#9a7650", "#74553b", "#c49d72"),
+          [(-66, 0)], [(80, 0)])
+    d.poly(c, [(-60, -186), (60, -186), (0, -96)])
+    fill(c, "#c9d6f2")
+    for q in (-1, 1):
+        d.poly(c, [(q * 62, -190), (q * 96, -150), (q * 4, -78)])
+        fill(c, "#5f4430")
+    limb(c, [(0, -84), (0, 218)], 6, "#5f4430")
+    for i, y in enumerate((-40, 50, 140)):
+        c.save()
+        c.translate(0, y)
+        c.rotate(.12 * (-1) ** i)
+        d.rrect(c, -58, -15, 104, 30, 15)
+        d.stroke(c, rgb("#eef1ff"), 7)
+        d.circle(c, 50, 0, 18)
+        fill(c, "#aeb6d8")
+        c.restore()
+    c.restore()
+
+
 THINGS = {f.__name__: f for f in (brain, alarm, cells, hourglass, coffee, drink, keys, coat, dolphin, bird, penguin, virus, photos, maze,
                                   wash, trophy, ball, bigsun, blacksun, orbit, earth, iceworld, jupiter, bee, rooster, sandwich, tomato, soup,
                                   snowflake, wheat, snowwheat, cablecar, mirrors, volcano, worms, monster, breakfast, campfire, handprint, mammoth, sloth, puppy,
                                   wolf, antelope, lion, footprints, needle, spear, raft, bone, dna, mothers, mudhouse, furcoat, bowl, bigbone, wheel,
-                                  piano, midnight)}
+                                  piano, midnight, redcar, greencar, yellowcar, bluecar, towtruck, souppot, broom, watch, sneakers,
+                                  oldshoes, jacket, tshirt, sofa, mansion, sprout, newspaper, bathtub, washer, stones,
+                                  whitecar, pool, elevator, hospital, woodpile, pinnedcoat)}
 
 
 def thing(c, name, x, y, r, t):

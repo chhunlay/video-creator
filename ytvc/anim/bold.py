@@ -1286,9 +1286,75 @@ def village(c, t, look, cam):
     _path(c, dict(look, path=path), cam)
 
 
+def suburb(c, t, look, cam):
+    """A street with two houses, a new one on the left and a small old one on the right; look["cars"] stand in front."""
+    from .things import car                                                 # things.py draws with this module's helpers
+    _sky(c, t, look, cam, orb=(985, 220, 90))
+    _ridge(c, 650, 4, cam * .1, 30, look["mid"], 36)
+    _ridge(c, 760, 8, cam * .25, 18, look["near"], 30)
+    dim = .42 * look["star"]
+
+    def tone(*cols):
+        return tuple(d_mix(v, look["sky"][0], dim) for v in cols)
+    for k, x0 in _repeat(cam, 1920):
+        for px in (930, 1010, 1880):
+            _pine(c, x0 + px, 800, .8, look["tree"], t)
+        x = x0 + 110                                                        # the new house
+        _box(c, x + 300, 420, 400, 420, tone("#f4efff", "#cfc6e8", "#ffffff"), .2)
+        _box(c, x, 540, 420, 300, tone("#e8e2f7", "#c2b8df", "#ffffff"), .1)
+        c.rectangle(x - 14, 522, 448, 24)
+        c.rectangle(x + 284, 400, 434, 26)
+        fill(c, *tone("#5a4a86"))
+        _window_light(c, x + 336, 470, 326, 120, look)
+        d.rrect(c, x + 40, 610, 270, 230, 8)                                # the garage
+        fill(c, *tone("#b7abd8"))
+        for i in range(4):
+            c.rectangle(x + 40, 650 + i * 46, 270, 6)
+            fill(c, *tone("#9488bd"))
+        d.rrect(c, x + 470, 650, 100, 190, 6)
+        fill(c, *tone("#3f3568"))
+        d.circle(c, x + 552, 750, 7)
+        fill(c, "#ffd27a")
+        x = x0 + 1110                                                       # the old house
+        _box(c, x + 40, 580, 520, 260, tone("#d99a6a", "#b0744e", "#f2bd8e"), .16)
+        d.poly(c, [(x, 596), (x + 130, 420), (x + 470, 420), (x + 600, 596)])
+        fill(c, *tone("#8a4038"))
+        d.poly(c, [(x + 330, 420), (x + 470, 420), (x + 600, 596), (x + 430, 596)])
+        fill(c, *tone("#6e3030"))
+        c.rectangle(x + 420, 380, 56, 110)
+        fill(c, *tone("#a35a48"))
+        for i in range(3):                                                  # smoke from the chimney
+            q = (t * .25 + i / 3) % 1
+            d.circle(c, x + 448 + 26 * math.sin(t + i * 2) * q, 370 - 130 * q, 16 + 22 * q)
+            fill(c, "#ffffff", .4 * (1 - q))
+        _window_light(c, x + 90, 650, 120, 96, look)
+        _window_light(c, x + 420, 650, 100, 96, look)
+        d.rrect(c, x + 262, 656, 92, 184, 40)
+        fill(c, *tone("#2f7a6b"))
+        for i in range(9):                                                  # flowers
+            fx = x + 60 + i * 60
+            if not 250 < fx - x < 370:
+                limb(c, [(fx, 846), (fx + 3 * math.sin(t * 1.5 + i), 812)], 5, tone("#2f8f5a")[0])
+                d.circle(c, fx + 3 * math.sin(t * 1.5 + i), 808, 12)
+                fill(c, *tone(("#ff7f9f", "#ffd45c", "#ffffff")[i % 3]))
+        for side, col in enumerate(look.get("cars") or ()):
+            if col:
+                c.save()
+                c.translate(x0 + (500, 1420)[side], 790)
+                c.scale(1.06, 1.06)
+                car(c, t, col, running=False)
+                c.restore()
+    c.rectangle(0, 886, d.W, 200)
+    fill(c, look["path"][1])
+    c.rectangle(0, 886, d.W, 14)
+    fill(c, d_mix(look["path"][0], "#ffffff", .3))
+    c.rectangle(0, 1000, d.W, 90)
+    fill(c, look["path"][3])
+
+
 PLACES = {"home": home, "street": street, "shop": shop, "office": office, "countryside": countryside, "ocean": ocean,
           "seabed": seabed, "space": space, "bedroom": bedroom, "lab": lab, "studio": studio, "ice": ice, "mind": mind,
-          "oldcity": oldcity, "valley": valley, "savanna": savanna, "cave": cave, "tundra": tundra, "village": village, "shore": shore}
+          "oldcity": oldcity, "valley": valley, "savanna": savanna, "cave": cave, "tundra": tundra, "village": village, "shore": shore, "suburb": suburb}
 FOOT = {**dict.fromkeys(INDOORS, "#4a2838"), "mind": "#2f1456"}         # below the frame in a Short; others: the look
 
 
@@ -1348,7 +1414,7 @@ def _facing_left(member, i, n):
 
 def _look(spec):
     """The colours of a "story" scene; "lights": false puts its lamps and windows out."""
-    look = dict(TIMES[spec.get("time", "sunset")], hands=spec.get("hands", False))
+    look = dict(TIMES[spec.get("time", "sunset")], hands=spec.get("hands", False), cars=spec.get("cars", (None, None)))
     return look if spec.get("lights", True) else dict(look, out=True, lit="#1a2148")
 
 

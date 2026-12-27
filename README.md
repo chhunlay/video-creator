@@ -50,7 +50,7 @@ Tested by rebuilding *The Wrong Turn That Started WWI*: all 83 cuts within 0.3 s
 ```bash
 brew install ffmpeg whisper-cpp
 python3 -m venv .venv && .venv/bin/pip install -e '.[dev,voice,anim,ai]'
-.venv/bin/pytest            # 517 tests
+.venv/bin/pytest            # 548 tests
 ```
 
 The Inter font downloads into `fonts/` on the first build, the Kokoro voice model (~340 MB) into
@@ -213,15 +213,16 @@ hills, light and shadow. Without it a story keeps the classic look. It also adds
 - `place`: home, street, shop, office, countryside, ocean (a pier), seabed (with the internet cable), space, bedroom, lab, studio (a glass
   radio booth), ice (penguins), mind (inside a head),
   oldcity (domes behind a wall), valley (a Norwegian town; by day mirrors on the mountain light its square),
-  savanna, cave (with a fire), tundra (the Ice Age, with mammoths), village (the first farmers), shore (an empty beach).
+  savanna, cave (with a fire), tundra (the Ice Age, with mammoths), village (the first farmers), shore (an empty beach), suburb (a new house
+  and an old one; `"cars": ["red", "green"]` parks a car in front of each: red, green, yellow, blue, white or null).
   `time`: day, sunset (default) or night; home, bedroom, street, countryside, ocean,
   ice, oldcity and valley also have `aurora`, `dark` (no Sun and no Moon), `frozen` (the same under snow and ice) and `dim`
   (a weak Sun behind ash); seabed has `dark` too (hot springs and tube worms).
 - `"lights": false` in home, bedroom or street is a power cut, and in a cave the fire is out. `"hands": true` in a cave shows
   the painted hands on its wall. `title` is optional.
 - `cast`: up to 3 people, left to right. `who`: man, woman, child, elder, teen, host (suit and
-  tie), scientist, scholar (a robe, long ago), lady (a dress of 1816), neanderthal, neanderthalwoman. `do`: stand, walk, talk, sit, point, wave.
-  `mood` as below, `holds` any icon, or `child` or `puppy` on the arm, `say` a speech bubble (`at`: the phrase that brings it up), `face`: left or right,
+  tie), scientist, scholar (a robe, long ago), lady (a dress of 1816), neanderthal, neanderthalwoman, neighbor (knitted hat, old jacket), janitor, girl. `do`: stand, walk, talk, sit, point, wave.
+  `mood` as below, `holds` any icon, `coffee`, `souppot`, `broom`, or `child` or `puppy` on the arm, `say` a speech bubble (`at`: the phrase that brings it up), `face`: left or right,
   `wear` another colour for the clothes (as item colours: blue, red, green …) or `furs` (skins of the Ice Age), so one figure can play several people,
   `tired` 0 to 3: heavy eyes, pale skin, messy hair (3 is worst).
 - When everybody walks the same way outdoors the camera follows them; otherwise a walker comes in and stops.
@@ -255,7 +256,7 @@ The `eyes` shot (the eyes fill the screen) is kept for older stories; leave it o
 
 | type | needs | also takes |
 |---|---|---|
-| `face` | `who` (looks at the viewer) | `shot`: bust (default), eyes, bed (from above), burst (shock); `mood`, `tired`, `look` and `side` (left or right), `wear`, `tone`, `clock` ("3:47", in bed), `title` |
+| `face` | `who` (looks at the viewer) | `shot`: bust (default), eyes, bed (from above), burst (shock), car (behind the wheel: at night, or by day with another `tone`); `mood`, `tired`, `look` and `side` (left or right), `wear`, `tone`, `clock` ("3:47", in bed), `title` |
 | `idea` | `thing`: one glowing thing on a dark ground | `label`, `tone`, `title` |
 | `split` | `items` (2-3): a `thing` or a `who` (with `mood`, `tired`, `wear`), `label`, `tone`, `at` | `title` |
 | `alone` | `who`: somebody small in a circle of light | `eyes` (`true`: eyes in the dark), `mood`, `tired`, `do`, `holds`, `wear`, `title` |
@@ -265,7 +266,8 @@ The `eyes` shot (the eyes fill the screen) is kept for older stories; leave it o
   bigsun, blacksun, orbit (the Earth's string is cut), earth, iceworld, jupiter, bee, rooster, sandwich, tomato, soup, snowflake, wheat,
   snowwheat, cablecar, mirrors, volcano, worms, monster, breakfast, campfire, handprint, mammoth, sloth, puppy, wolf, antelope, lion,
   footprints, needle, spear, raft, bone (tiny, next to a finger), bigbone, dna, mothers (a line of them), mudhouse, furcoat, bowl,
-  wheel, piano, midnight.
+  wheel, piano, midnight, redcar, greencar, yellowcar, bluecar, whitecar, towtruck, souppot, broom, watch, sneakers, oldshoes,
+  jacket, pinnedcoat, tshirt, sofa, mansion, pool, elevator, hospital, woodpile, sprout, newspaper, bathtub, washer, stones.
 - With a number or word in `pops`, `face` and `idea` move aside to make room for it (only `eyes` always fill the frame).
 
 ### Maps
