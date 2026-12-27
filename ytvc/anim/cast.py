@@ -1,0 +1,323 @@
+"""The characters of the bold style: four people built from the same jointed body, shaded, who act out a scene."""
+import math
+
+import cairo
+
+from . import draw as d
+from .icons import icon
+
+
+def rgb(h):
+    return tuple(int(h[i:i + 2], 16) / 255 for i in (1, 3, 5))
+
+
+def fill(c, h, alpha=1.0):
+    d.fill(c, rgb(h), alpha)
+
+
+def blob(c, pts):
+    """A closed smooth shape through the middles of the sides of `pts`."""
+    mid = [((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) for a, b in zip(pts, pts[1:] + pts[:1])]
+    c.move_to(*mid[-1])
+    for i, p in enumerate(pts):
+        s, e = mid[i - 1], mid[i]
+        c.curve_to(s[0] + (p[0] - s[0]) * 2 / 3, s[1] + (p[1] - s[1]) * 2 / 3,
+                   e[0] + (p[0] - e[0]) * 2 / 3, e[1] + (p[1] - e[1]) * 2 / 3, *e)
+    c.close_path()
+
+
+def solid(c, pts, tones, back, front):
+    """A shape in (base, shadow, light): shadow left of the line `back`, light right of the line `front`."""
+    base, dark, lit = tones
+    blob(c, pts)
+    fill(c, base)
+    c.save()
+    blob(c, pts)
+    c.clip()
+    for line, side, col in ((back, -900, dark), (front, 900, lit)):
+        c.move_to(side, line[0][1] - 400)
+        c.line_to(line[0][0], line[0][1] - 400)
+        for p in line:
+            c.line_to(*p)
+        c.line_to(line[-1][0], line[-1][1] + 400)
+        c.line_to(side, line[-1][1] + 400)
+        c.close_path()
+        fill(c, col)
+    c.restore()
+
+
+def limb(c, pts, w, col):
+    c.move_to(*pts[0])
+    for p in pts[1:]:
+        c.line_to(*p)
+    c.set_line_join(cairo.LINE_JOIN_ROUND)
+    d.stroke(c, rgb(col), w)
+
+
+# coat, far/near leg and skin are (base, shadow, light)
+PEOPLE = {
+    "man": dict(size=1.0, head=1.0, coat=("#e4572e", "#b23a48", "#ff9558"), far="#1d2b5e", leg=("#2c4488", "#5b84d6"),
+                skin=("#c9764f", "#a4533f", "#eb9d6c"), hair=("#2a1433", "#4b2458"), shoe="#1a0f33", sole="#ffd9a8"),
+    "woman": dict(size=.96, head=1.0, coat=("#f2a93b", "#d47a2c", "#ffd672"), far="#7a2350", leg=("#a5325f", "#e0658a"),
+                  skin=("#8d4f3a", "#6d3636", "#b87552"), hair=("#24103a", "#4a2370"), shoe="#2a0f3d", sole="#ffd9a8"),
+    "child": dict(size=.70, head=1.28, coat=("#3f7be0", "#2c50b0", "#7fb4ff"), far="#3a2f6e",
+                  leg=("#574a9e", "#8f82da"), skin=("#f2a57c", "#d17c66", "#ffc9a0"), hair=("#7a3420", "#b4552e"),
+                  shoe="#c42f4b", sole="#ffffff"),
+    "elder": dict(size=.97, head=1.0, coat=("#1f8f86", "#176b70", "#5fd6a8"), far="#2b1a55",
+                  leg=("#3d2a78", "#7a4fb0"), skin=("#f08a68", "#d06a5c", "#ffb489"), hair=("#f7f2ff", "#cfc3ea"),
+                  shoe="#2a0f3d", sole="#ff9a5c"),
+}
+HEIGHT = 520                      # of the man at scale 1, hat and hair included
+STEP = 5.2                        # walking pace, radians a second
+WALK_SPEED = 270                  # pixels a second at scale 1 that match STEP, so feet don't slide
+SEAT = 104                        # height of a stool
+
+
+def _leg(c, hip, thigh, knee, p, near):
+    """One leg from the hip; angles in radians from straight down, positive forwards."""
+    k = (hip[0] + 86 * math.sin(thigh), hip[1] + 86 * math.cos(thigh))
+    a = (k[0] + 88 * math.sin(thigh - knee), k[1] + 88 * math.cos(thigh - knee))
+    limb(c, [hip, k, a], 42, p["leg"][0] if near else p["far"])
+    if near:
+        limb(c, [(hip[0] + 9, hip[1]), (k[0] + 9, k[1]), (a[0] + 8, a[1] - 10)], 12, p["leg"][1])
+    c.save()
+    c.translate(*a)
+    c.rotate((knee - thigh) * .6)
+    blob(c, [(-26, -16), (16, -18), (52, 6), (50, 24), (-26, 24)])
+    fill(c, p["shoe"])
+    c.rectangle(-23, 17, 73, 7)
+    fill(c, p["sole"])
+    c.restore()
+
+
+def _arm(c, shoulder, up, fore, p, near):
+    """One arm; returns where its hand is."""
+    e = (shoulder[0] + 62 * math.sin(up), shoulder[1] + 62 * math.cos(up))
+    h = (e[0] + 56 * math.sin(fore), e[1] + 56 * math.cos(fore))
+    base, dark, lit = p["coat"]
+    limb(c, [shoulder, e, h], 34, d_mix(base, lit, .18) if near else dark)
+    if near:
+        limb(c, [(shoulder[0] + 8, shoulder[1] + 2), (e[0] + 7, e[1] - 2)], 9, lit)
+    d.circle(c, h[0] + 7 * math.sin(fore), h[1] + 7 * math.cos(fore), 17)
+    fill(c, p["skin"][0] if near else p["skin"][1])
+    return h
+
+
+def d_mix(a, b, k):
+    return "#" + "".join(f"{round(255 * v):02x}" for v in d.mix(rgb(a), rgb(b), k))
+
+
+def _pose(do, t, holds):
+    """(near upper, near fore, far upper, far fore) arm angles."""
+    s = math.sin
+    near, far = (.10 + .04 * s(t * 2), .30), (-.12, .08)
+    if do == "walk":
+        near, far = (-.5 * s(t * STEP), -.5 * s(t * STEP) + .5), (.5 * s(t * STEP), .5 * s(t * STEP) + .5)
+    elif do == "talk":
+        near, far = (.55 + .18 * s(t * 3.1), 1.75 + .4 * s(t * 4.3)), (.35, 1.5 + .25 * s(t * 3.7 + 1))
+    elif do == "point":
+        near = (1.42 + .03 * s(t * 3), 1.55 + .03 * s(t * 3))
+    elif do == "wave":
+        near = (1.85, 2.62 + .30 * s(t * 9))
+    elif do == "sit":
+        near, far = (.45, 1.25), (.35, 1.15)
+    if holds:                       # the thing is carried in the far hand, so the near one stays free to act
+        far = (.55, 1.62)
+        if do in ("stand", "walk", "sit"):
+            near = (.30, 1.35)
+    return near + far
+
+
+def _face(c, p, who, mood, t, talking):
+    base, dark, lit = p["skin"]
+    look = 1.5 * math.sin(t * .8)
+    blink = (t + len(who)) % 3.1 < .12
+    wide = {"surprised": 1.3, "sad": .9}.get(mood, 1.0)
+    for ex in (12, 41):
+        if blink:
+            c.move_to(ex - 9, -7)
+            c.curve_to(ex - 4, -2, ex + 4, -2, ex + 9, -7)
+            d.stroke(c, rgb("#1f0c30"), 4.5)
+            continue
+        c.save()
+        c.translate(ex, -8)
+        d.circle(c, 0, 0, 10.5 * wide)
+        fill(c, "#ffffff")
+        d.circle(c, 2.5 + look, 1.5 if mood == "sad" else (-2.5 if mood == "think" else 0), 6)
+        fill(c, "#1f0c30")
+        c.restore()
+    # inner end of each brow is on the side of the nose bridge between the eyes (x = 27)
+    inner, outer = {"happy": (-30, -29), "sad": (-34, -24), "think": (-28, -32), "surprised": (-37, -37),
+                    "angry": (-20, -32)}[mood]
+    brow = p["hair"][1] if who == "elder" else p["hair"][0]
+    limb(c, [(2, outer), (20, inner)], 6.5, brow)
+    limb(c, [(34, inner), (50, outer - (5 if mood == "think" else 0))], 6.5, brow)
+    solid(c, [(42, -8), (64, -2), (62, 15), (42, 15)], (lit, dark, lit), [(30, 0)], [(60, 0)])
+    d.circle(c, -2, 14, 9)
+    fill(c, "#ff5a6e", .28)
+    if who == "elder":
+        blob(c, [(-20, 12), (16, 18), (54, 14), (56, 44), (28, 76), (-10, 62)])
+        fill(c, p["hair"][0])
+        blob(c, [(-20, 12), (4, 20), (6, 60), (-10, 62)])
+        fill(c, p["hair"][1])
+    mx, my = 32, 29
+    if talking or mood == "surprised":
+        o = 9 if mood == "surprised" and not talking else 3 + 7 * abs(math.sin(t * 9) * math.sin(t * 5.3 + 1))
+        c.save()
+        c.translate(mx, my + 2)
+        c.scale(1.15, max(.25, o / 10))
+        d.circle(c, 0, 0, 10)
+        c.restore()
+        fill(c, "#6b1f3a")
+    else:
+        bend = {"happy": 9, "sad": -8, "think": 0, "angry": -5}[mood]
+        c.move_to(mx - 12, my - bend / 3)
+        c.curve_to(mx - 5, my + bend, mx + 6, my + bend, mx + 13, my - bend / 3 - (3 if mood == "think" else 0))
+        d.stroke(c, rgb("#6b1f3a"), 5)
+
+
+def _hair_back(c, p, who):
+    if who == "woman":
+        solid(c, [(-58, -48), (0, -66), (-6, 40), (-40, 62), (-72, 30)], (p["hair"][0],) * 2 + (p["hair"][1],),
+              [(-80, 0)], [(-30, 0)])
+        d.circle(c, -44, -62, 25)
+        fill(c, p["hair"][0])
+        d.circle(c, -38, -68, 13)
+        fill(c, p["hair"][1])
+
+
+def _hair_front(c, p, who):
+    base, lit = p["hair"]
+    if who == "elder":
+        blob(c, [(-52, -24), (-28, -30), (-22, 14), (-44, 30), (-60, 8)])
+        fill(c, "#e9e2f5")
+        blob(c, [(-68, -32), (0, -46), (78, -34), (76, -22), (0, -30), (-66, -20)])
+        fill(c, "#7b2d6b")
+        hat = [(-44, -38), (-36, -92), (4, -100), (42, -90), (48, -38)]
+        solid(c, hat, ("#a63d78", "#a63d78", "#e0608a"), [(-90, 0)], [(18, -60)])
+        c.save()
+        blob(c, hat)
+        c.clip()
+        c.rectangle(-60, -56, 120, 14)
+        fill(c, "#ffc75f")
+        c.restore()
+    elif who == "man":
+        solid(c, [(-54, 6), (-62, -50), (-20, -84), (34, -80), (60, -52), (40, -40), (0, -44), (-24, -30), (-30, 8)],
+              (base, base, lit), [(-90, 0)], [(12, -60)])
+    elif who == "woman":
+        solid(c, [(-52, 12), (-60, -42), (-22, -76), (28, -74), (56, -40), (30, -40), (-8, -34), (-28, -10), (-32, 20)],
+              (base, base, lit), [(-90, 0)], [(8, -60)])
+        d.circle(c, -26, 26, 6)
+        fill(c, "#ffd672")
+    else:
+        solid(c, [(-52, 4), (-64, -44), (-40, -70), (-30, -92), (-2, -72), (24, -94), (34, -68), (62, -52), (36, -36),
+                  (14, -46), (-6, -32), (-28, -22), (-30, 6)], (base, base, lit), [(-90, 0)], [(10, -60)])
+
+
+def character(c, x, y, s, who, t, do="stand", mood="happy", holds=None, left=False, talking=False):
+    """
+    Draws one person with the feet at (x, y), facing right.
+
+    Parameters:
+    s (float): Scale; the man is HEIGHT pixels tall at 1.
+    who (str): man, woman, child or elder.
+    do (str): stand, walk, talk, sit, point or wave.
+    holds (str | None): An icon carried in the hand.
+    left (bool): Face left.
+    talking (bool): Move the mouth (while the speech bubble is up).
+    """
+    p = PEOPLE[who]
+    k, ph = s * p["size"], t * STEP
+    c.save()
+    c.translate(x, y)
+    c.scale(-k if left else k, k)
+    c.save()
+    c.scale(1, .15)
+    d.circle(c, 6, 0, 116)
+    c.restore()
+    fill(c, "#12062b", .42)
+
+    breathe = 2.2 * math.sin(t * 2.1 + len(who))
+    hip = -196 + (-9 * abs(math.cos(ph)) if do == "walk" else 0)
+    if do == "sit":
+        hip = -SEAT - 34
+        d.rrect(c, -62, -SEAT, 108, 20, 8)
+        fill(c, "#8a4b3a")
+        for lx in (-50, 22):
+            c.rectangle(lx, -SEAT + 18, 13, SEAT - 18)
+            fill(c, "#5f2f3a")
+    near_up, near_fore, far_up, far_fore = _pose(do, t, holds)
+    shoulder = hip - 124 + breathe * .6
+    hand = _arm(c, (-4, shoulder), far_up, far_fore, p, False) if not holds else None
+    if do == "walk":
+        for a, near in ((ph + math.pi, False), (ph, True)):
+            _leg(c, (4 if near else -4, hip + 14), .5 * math.sin(a), max(0, math.sin(a + 1.75)) * .95 + .06, p, near)
+    elif do == "sit":
+        _leg(c, (-2, hip + 14), 1.42, 1.36, p, False)
+        _leg(c, (4, hip + 14), 1.50, 1.62, p, True)
+    else:
+        _leg(c, (-13, hip + 14), -.05, .02, p, False)
+        _leg(c, (13, hip + 14), .06, .06, p, True)
+
+    c.save()
+    c.translate(0, hip)
+    c.rotate(.05 if do == "walk" else (.03 * math.sin(t * 2.4) if do == "talk" else 0))
+    hem = 72 if who == "woman" and do != "sit" else 26
+    wide = 74 if who == "woman" else 66
+    b = breathe * .6
+    coat = [(-44, -160 + b), (34, -162 + b), (56, -90), (wide, hem), (0, hem + 12), (-wide - 4, hem), (-62, -90)]
+    solid(c, coat, p["coat"], [(-20, -150), (-34, -50), (-32, 90)], [(30, -150), (46, -50), (50, 90)])
+    if who == "elder":
+        for i in range(3):
+            d.circle(c, 18 + i * 3, -108 + i * 40, 5.5)
+            fill(c, "#ffd27a")
+    elif who == "man":
+        blob(c, [(-6, -166), (34, -166), (40, -128), (22, -104), (2, -128)])
+        fill(c, "#fff0d8")
+    elif who == "child":
+        d.rrect(c, -22, -64, 62, 40, 10)
+        fill(c, p["coat"][1])
+        for sx in (4, 20):
+            limb(c, [(sx, -146), (sx + 2, -116)], 5, "#ffffff")
+    else:
+        c.save()
+        blob(c, coat)
+        c.clip()
+        c.rectangle(-90, -34, 190, 16)
+        fill(c, "#a5325f")
+        c.restore()
+
+    c.translate(4, -206 + b + (2 * math.sin(ph * 2) if do == "walk" else 0))
+    limb(c, [(0, 28), (0, 54)], 32, p["skin"][1])
+    if who == "elder":
+        sway = 8 * math.sin(t * 6) if do == "walk" else 3 * math.sin(t * 1.5)
+        tail = [(-36, 52), (-80, 62 + sway), (-128, 54 - sway), (-132, 74 - sway), (-82, 86 + sway), (-34, 72)] \
+            if do == "walk" else [(-38, 52), (-16, 56), (-18 + sway, 130), (-46 + sway, 128)]
+        blob(c, tail)
+        fill(c, "#ff8f2e")
+        solid(c, [(-44, 40), (40, 36), (48, 64), (0, 74), (-50, 66)], ("#ffb03a", "#ff8f2e", "#ffd77a"),
+              [(-24, 50)], [(20, 50)])
+    c.scale(p["head"], p["head"])
+    if p["head"] > 1:
+        c.translate(0, -8)
+    c.rotate({"sad": .10, "think": -.07}.get(mood, 0) + (.03 * math.sin(t * 5) if talking else 0))
+    _hair_back(c, p, who)
+    solid(c, [(-46, -36), (6, -58), (50, -34), (52, 20), (20, 50), (-30, 44), (-52, 10)], p["skin"],
+          [(-26, -60), (-22, 60)], [(40, -60), (44, 0), (30, 60)])
+    _face(c, p, who, mood, t, talking)
+    _hair_front(c, p, who)
+    c.restore()
+
+    if holds:                       # in front of the coat, behind the near arm
+        hand = _arm(c, (6, shoulder + 4), far_up, far_fore, p, False)
+        ix, iy = hand[0] + 34, hand[1] - 18
+        c.save()
+        c.translate(ix, iy)
+        if left:
+            c.scale(-1, 1)          # keep the thing itself the right way round
+        d.circle(c, 0, 0, 70)
+        fill(c, "#ffffff", .16)
+        icon(c, holds, 0, 0, 118, 1, .04 * math.sin(t * 3))
+        c.restore()
+    _arm(c, (6, shoulder), near_up, near_fore, p, True)
+    c.restore()
