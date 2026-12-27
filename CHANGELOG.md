@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.10.0 - 2026-12-27
+
+### Added
+- Music ducks: it stays at its `level` under the voice and rises in pauses, between chapters and after the last
+  word. `"lift"` on a story.json music entry sets how much (dB, default 6, 0 = flat as before).
+- `ytvc build` warns about pacing: scenes held over 10 s, fewer than 3 scenes in the first 15 s, and the same
+  picture movement three times in a row.
+
+### Changed
+- Every chapter's voiceover plays at the same loudness: -16 LUFS, or the loudest level all chapters can reach with
+  peaks at -1 dB. The level is set on the timeline clip; the voice files are not changed. Free-voice stories come
+  out about 3-5 dB louder.
+- Shorts use the same voice level and ducking as the long video.
+
 ## 0.9.0 - 2026-12-15
 
 ### Changed

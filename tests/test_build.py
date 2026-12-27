@@ -124,3 +124,23 @@ def test_missing_scene_stops_the_build_unless_placeholders(story_folder):
     assert any(unquote(p.text or "").endswith("Placeholders/Scene 002.jpg") for p in ET.parse(xml).getroot().iter("pathurl"))
     assert build.spoken(transcript.load(folder / "Pack Media" / "Transcript" / "Chapter 1.json")[0], 0, 30, 999) \
         == "fell into the river."
+
+
+def test_build_raises_a_quiet_voice_and_ducks_the_music(story_folder):
+    folder, lib = story_folder
+    raw = json.loads((folder / "story.json").read_text())
+    (folder / "story.json").write_text(json.dumps(raw | {"end_hold": 4}))
+    xml, _ = build.build(folder, lib, log=lambda *a: None)
+    items = list(ET.parse(xml).getroot().iter("clipitem"))
+    voice = next(c for c in items if c.find("name").text == "Chapter 1")
+    assert float(voice.find(".//parameter[parameterid='level']/value").text) > 1.2     # the test tone is about -21 LUFS
+    keys = [float(v.text) for c in items if c.find("name").text.startswith("Calm") for v in c.iterfind(".//keyframe/value")]
+    assert keys[0] == 0 and keys[-1] == 0
+    assert max(keys) > 0.08                                                            # rises in the end hold
+
+
+def test_build_warns_about_pacing(story_folder):
+    folder, lib = story_folder
+    tone(folder / "Pack Media" / "Chapter 1 - take 2.wav", 16)
+    _, warnings = build.build(folder, lib, log=lambda *a: None)
+    assert any(w.startswith("Pacing: held longer") and "scene 2" in w for w in warnings)

@@ -30,7 +30,9 @@
   - date lines, name cards, stat cards, timed lists, number plates and an optional end screen in a clean cinematic style
     (Inter, white text with a soft shadow, gold accents)
     as transparent QuickTime Animation clips in `GFX vN/`,
-  - music per chapter with fades, sound effects on their words,
+  - every chapter's voice at the same loudness, as loud as it can go without clipping,
+  - music per chapter with fades, kept low under the voice and rising in the pauses, sound effects on their words,
+  - pacing warnings: scenes held over 10 s, fewer than 3 scenes in the first 15 s, the same movement 3 times in a row,
   - `vN.changes.txt`, music credits, captions (`Captions/<title> vN.srt`) and a YouTube description
     with chapter timestamps,
   - with `--placeholders`, numbered cards for scenes that have no picture yet.
@@ -46,7 +48,7 @@ Tested by rebuilding *The Wrong Turn That Started WWI*: all 83 cuts within 0.3 s
 ```bash
 brew install ffmpeg whisper-cpp
 python3 -m venv .venv && .venv/bin/pip install -e '.[dev,voice,anim,ai]'
-.venv/bin/pytest            # 95 tests
+.venv/bin/pytest            # 124 tests
 ```
 
 The Inter font downloads into `fonts/` on the first build, the Kokoro voice model (~340 MB) into
@@ -142,6 +144,8 @@ story.json, else `catalog.json`, else the file's own tags; an unknown artist is 
   `plate` (number plate whose `reveal` line appears on `reveal_at`), `end` (optional end screen, not added by `ytvc draft`, over the last `dur`
   seconds, 5–20 s, default 12; optional `text` and `sub` replace "THANKS FOR WATCHING" / "WATCH NEXT").
   Place the YouTube end-screen video and subscribe elements over its box and circle in YouTube Studio.
+- Music `level` is its level under the voice (1.0 = the file's own level). `lift` is how many dB louder it gets in
+  pauses of 0.6 s or more, between chapters and after the last word: 0–12, default 6, 0 keeps it flat.
 - `offset` (seconds) nudges a label or sound; `motion` is `zoom_in`, `zoom_out`, `pan_left`, `pan_right` or `still`.
 - Reuse a picture as a stand-in by listing its scene number again.
 
@@ -230,7 +234,8 @@ ytvc/transcript.py  listen: whisper words + silencedetect pauses
 ytvc/story.py       story.json loader
 ytvc/timeline.py    phrases -> frames, cuts on pauses
 ytvc/gfx.py         date / name / stat / list / plate / end graphics (qtrle argb)
-ytvc/audio.py       music beds, sound lanes, picture motion
+ytvc/audio.py       voice loudness, music beds that duck, sound lanes, picture motion
+ytvc/pacing.py      pacing warnings
 ytvc/xmeml.py       FCP7 XML writer
 ytvc/outputs.py     changes, captions, description, credits, version number
 ytvc/feedback.py    Claude Updater panel feedback

@@ -144,3 +144,13 @@ def test_captions_take_punctuation_from_the_script(tmp_path):
     assert [w.start for w in got] == [w.start for w in words]
     assert [len(g) for g in short.chunks(got)] == [3, 3, 2, 3, 1]       # never "slow but in"
     assert short.punctuate(words, tmp_path / "missing.md") == words
+
+
+def test_short_uses_the_same_voice_level_and_ducked_music(short_folder):
+    folder, lib = short_folder
+    xml, _ = short.build_short(folder, 1, lib, log=lambda *a: None)
+    items = {c.find("name").text: c for c in ET.parse(xml).getroot().iter("clipitem")}
+    assert float(items["Chapter 1"].find(".//parameter[parameterid='level']/value").text) > 1.2
+    music = items["Calm - Kevin MacLeod"]
+    keys = [(int(k.find("when").text), float(k.find("value").text)) for k in music.iter("keyframe")]
+    assert keys[0][1] == 0 and keys[-1] == (int(music.find("end").text), 0)

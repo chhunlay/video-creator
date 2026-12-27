@@ -1,5 +1,6 @@
 """Thin wrappers around ffprobe / ffmpeg."""
 import json
+import re
 import shutil
 import subprocess
 from functools import lru_cache
@@ -8,6 +9,7 @@ from pathlib import Path
 from .errors import PackError
 
 FPS = 30
+SILENT_LUFS = -70.0             # what ebur128 reports when nothing is loud enough to measure
 STILL_EXT = {".jpg", ".jpeg", ".png", ".webp"}
 
 
@@ -61,6 +63,27 @@ def probe(path):
         has_audio=a is not None,
         has_video=v is not None,
     )
+
+
+def loudness(path):
+    """
+    How loud an audio file is (EBU R128).
+
+    Parameters:
+    path (str | Path): The audio file.
+
+    Returns:
+    tuple[float, float] | None: Loudness in LUFS and true peak in dB, or None when the file is silent.
+    """
+    need("ffmpeg")
+    r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(path), "-map", "0:a:0", "-af",
+                        "ebur128=peak=true:framelog=quiet", "-f", "null", "-"], capture_output=True, text=True)
+    level = re.search(r"\bI:\s+(-?[\d.]+|-inf) LUFS", r.stderr)
+    peak = re.search(r"Peak:\s+(-?[\d.]+|-inf) dBFS", r.stderr)
+    if r.returncode or not level or not peak:
+        raise PackError(f"Could not measure the loudness of {Path(path).name}.")
+    lufs, top = float(level.group(1)), float(peak.group(1))
+    return None if lufs <= SILENT_LUFS or top == float("-inf") else (lufs, top)
 
 
 def tag(path, key):
