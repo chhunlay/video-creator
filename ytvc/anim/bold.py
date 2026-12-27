@@ -11,7 +11,7 @@ from .cast import blob, d_mix, fill, limb, rgb, solid
 
 GROUND = 925                      # where people's feet are
 SCALE = 1.12                      # the size of the people in a story scene
-INDOORS = ("home", "shop", "office", "bedroom", "lab", "studio")
+INDOORS = ("home", "shop", "office", "bedroom", "lab", "studio", "cave")
 
 # sky: top to horizon; hills: far to near, each a light band; path: the ground, top to bottom
 TIMES = {
@@ -522,8 +522,7 @@ def office(c, t, look, cam):
         fill(c, "#ffffff", .85)
 
 
-def ocean(c, t, look, cam):
-    _sky(c, t, look, cam, orb=(985, 300, 120))
+def _sea(c, t, look, cam):
     sea = {0: ("#2f9fc9", "#2585b8", "#1c6ca3", "#155688"), .7: ("#c4508f", "#7a3a9a", "#4a2c8f", "#2f2378"),
            1: ("#24458f", "#1c377a", "#152a65", "#0f1f52")}[look["star"]]
     if look.get("snow"):                                                    # the sea is ice
@@ -542,6 +541,30 @@ def ocean(c, t, look, cam):
         w = rnd.uniform(40, 150)
         d.rrect(c, 945 + rnd.uniform(-90, 90) - w / 2 + 10 * math.sin(t * 2 + i), 585 + i * 17, w, 7, 3)
         fill(c, look["orb"], .35 + .3 * math.sin(t * 2.5 + i))
+
+
+def shore(c, t, look, cam):
+    """An empty beach, long before there were piers and boats."""
+    _sky(c, t, look, cam, orb=(985, 300, 120))
+    _sea(c, t, look, cam)
+    sand = _dry(look)[1]
+    for lift, col in ((0, d_mix("#ffffff", look["sky"][1], .10 + .5 * look["star"])), (16, d_mix(sand[2], look["sky"][0], .25)), (34, sand[0])):
+        c.move_to(-10, d.H)
+        for x in range(-10, d.W + 20, 12):                                  # waves run up the sand
+            c.line_to(x, 838 + lift + 9 * math.sin(x / 150 + cam * .004) + (10 - lift * .2) * math.sin(t * .9 + x / 420))
+        c.line_to(d.W + 10, d.H)
+        c.close_path()
+        fill(c, col)
+    for k, x in _repeat(cam, 130):                                          # shells and stones
+        rnd = random.Random(k * 7)
+        sx, sy, w = x + rnd.uniform(-50, 50), rnd.uniform(960, 1060), rnd.uniform(8, 24)
+        blob(c, [(sx - w, sy - 7), (sx + w, sy - 7), (sx + w, sy + 7), (sx - w, sy + 7)])
+        fill(c, sand[2] if k % 3 else "#fff0d8", .8)
+
+
+def ocean(c, t, look, cam):
+    _sky(c, t, look, cam, orb=(985, 300, 120))
+    _sea(c, t, look, cam)
     c.save()                                                                # a sailing boat far out
     c.translate(470 - cam * .1, 596 + 5 * math.sin(t * 1.2))
     c.rotate(.03 * math.sin(t * 1.2 + 1))
@@ -1092,9 +1115,180 @@ def valley(c, t, look, cam):
             fill(c, "#ffe27a", a)
 
 
+def _dry(look):
+    """The colours of dry grass in this light: (near, mid, far, path)."""
+    def tone(*cols, far=0.0):
+        return tuple(d_mix(d_mix(v, look["sky"][1], .55 * look["star"]), look["sky"][2], far) for v in cols)
+    return (tone("#e0a83e", "#c98a30", "#a86c2a"), tone("#d9b25c", "#c79a48", "#b0843c"),
+            tone("#b98a5c", "#a8784e", "#956842", far=.45), tone("#d99a4a", "#c08440", "#a56e38", "#875630"))
+
+
+def _acacia(c, x, y, s, look, t):
+    dark = d_mix("#3f5a2a", look["sky"][0], .15 + .45 * look["star"])
+    lit = d_mix("#7f9a3a", look["sky"][0], .10 + .45 * look["star"])
+    c.save()
+    c.translate(x, y)
+    c.scale(s, s)
+    for a, b in (((0, 0), (-10, -120)), ((-10, -120), (-80, -210)), ((-10, -120), (60, -220)), ((0, -60), (40, -150))):
+        limb(c, [a, b], 15, d_mix("#5a3a28", look["sky"][0], .4 * look["star"]))
+    sway = 5 * math.sin(t * .8 + x)
+    for cx, cy, w in ((-90, -220, 130), (70, -236, 150), (-10, -262, 150)):
+        for dy, col, k in ((0, dark, 1), (-16, lit, .78)):
+            c.save()
+            c.translate(cx + sway, cy + dy)
+            c.scale(1, .24)
+            d.circle(c, 0, 0, w * k)
+            c.restore()
+            fill(c, col)
+    c.restore()
+
+
+def _tufts(c, cam, y, gap, cols, t, h=46, speed=1.0):
+    for k, x in _repeat(cam, gap, speed):
+        rnd = random.Random(k * 3 + int(y))
+        x, y1 = x + rnd.uniform(-20, 20), y + rnd.uniform(-10, 14)
+        for j in range(5):
+            tip = (x + (j - 2) * 17 + 6 * math.sin(t * 1.6 + k + j), y1 - h * rnd.uniform(.6, 1.15))
+            d.poly(c, [(x + (j - 2) * 5 - 5, y1), tip, (x + (j - 2) * 5 + 5, y1)])
+            fill(c, cols[j % len(cols)])
+
+
+def savanna(c, t, look, cam):
+    """Dry grass, flat trees and a table mountain."""
+    _sky(c, t, look, cam)
+    near, mid, far, path = _dry(look)
+    x = 420 - (cam - 4000) * .08
+    d.poly(c, [(x - 420, 720), (x - 250, 520), (x - 120, 496), (x + 210, 500), (x + 330, 560), (x + 520, 720)])
+    fill(c, far[1])
+    d.poly(c, [(x + 90, 498), (x + 210, 500), (x + 330, 560), (x + 520, 720), (x + 230, 720)])
+    fill(c, far[0])
+    _ridge(c, 690, 3, cam * .16, 14, far, 30)
+    _ridge(c, 756, 8, cam * .28, 16, mid, 34)
+    for k, tx in _repeat(cam, 760, .34):
+        rnd = random.Random(k * 5)
+        _acacia(c, tx + rnd.uniform(-160, 160), 790, rnd.uniform(.8, 1.15), look, t)
+    _ridge(c, 826, 4, cam * .5, 14, near, 34)
+    _tufts(c, cam, 868, 70, near[:2] + (mid[0],), t, 40, .5)
+    _path(c, dict(look, path=path), cam)
+    _tufts(c, cam, 924, 210, near[:2] + (mid[0],), t, 60)
+
+
+def cave(c, t, look, cam):
+    """Inside a rock shelter: the way out on the left, hands on the wall, a fire in front (drawn with the people)."""
+    rock = ("#5a3b3a", "#3f2a34", "#7a5146")
+    _linear(c, 0, d.H, (0, "#1c1226", 1), (.5, rock[1], 1), (1, rock[0], 1))
+    c.paint()
+    mouth = [(60, 830), (40, 420), (170, 210), (420, 170), (600, 330), (640, 620), (600, 830)]
+    c.save()
+    blob(c, mouth)
+    c.clip()
+    c.save()
+    c.translate(-560, 40)
+    _sky(c, t, look, orb=(960, 260, 74))
+    c.restore()
+    near, mid, far, _ = _dry(look)
+    _ridge(c, 640, 6, 300, 26, far, 34)
+    _ridge(c, 720, 2, 100, 22, mid, 34)
+    c.restore()
+    blob(c, mouth)
+    d.stroke(c, rgb("#2a1a26"), 26)
+    if not look.get("out"):
+        _glow(c, 1125, 760, 1000, "#ff9d4a", .42 + .05 * math.sin(t * 7) * math.sin(t * 2.7))
+    for i in range(6):                                                      # layers in the rock
+        rnd = random.Random(i + 4)
+        x0, y0 = 680 + rnd.uniform(0, 260), 160 + i * 112
+        c.move_to(x0, y0)
+        c.curve_to(x0 + 300, y0 - 40, x0 + 700, y0 + 50, 1960, y0 + rnd.uniform(-30, 30))
+        d.stroke(c, rgb("#2a1a26"), 7, .45)
+    if look.get("hands"):
+        from .things import hand_on_rock                                    # things.py draws with this module's helpers
+        for x, y, s, a in ((1390, 330, .36, -.2), (1560, 260, .30, .15), (1690, 410, .38, .3), (1510, 460, .26, -.05), (1230, 270, .28, -.35)):
+            c.save()
+            c.translate(x, y)
+            c.rotate(a)
+            c.scale(s, s)
+            hand_on_rock(c, "#6d4640")
+            c.restore()
+    c.move_to(0, 1080)
+    c.line_to(0, 850)
+    c.curve_to(500, 820, 1300, 870, 1920, 836)
+    c.line_to(1920, 1080)
+    c.close_path()
+    _linear(c, 840, 1080, (0, "#7a5146", 1), (.35, "#5a3b3a", 1), (1, "#33222c", 1))
+    c.fill()
+    for i in range(12):                                                     # stones
+        rnd = random.Random(i + 70)
+        x, y, w = rnd.uniform(0, 1920), rnd.uniform(1000, 1070), rnd.uniform(20, 50)
+        blob(c, [(x - w, y), (x - w * .5, y - w * .6), (x + w * .6, y - w * .5), (x + w, y)])
+        fill(c, "#2a1a26", .7)
+
+
+def tundra(c, t, look, cam):
+    """The Ice Age: a wall of ice, snow, dead grass and mammoths far away."""
+    _sky(c, t, look, cam)
+    white = _snow(look)
+    x = -(cam * .06) % 640 - 640
+    while x < d.W + 640:                                                    # the ice sheet
+        pts = [(x, 780), (x, 520), (x + 120, 470), (x + 260, 505), (x + 420, 452), (x + 560, 500), (x + 641, 520), (x + 641, 780)]
+        d.poly(c, pts)
+        fill(c, d_mix("#a9d4f2", look["sky"][1], .12 + .45 * look["star"]))
+        for a, b, w in ((120, 470, 74), (420, 452, 66)):
+            d.poly(c, [(x + a, b), (x + a + w, b + 24), (x + a + w * .7, 700), (x + a - 26, 700)])
+            fill(c, d_mix("#e2f3ff", look["sky"][1], .10 + .45 * look["star"]))
+        x += 640
+    _ridge(c, 690, 5, cam * .2, 24, (white[2], white[3], white[3]), 40)
+    from .things import mammoth                                             # things.py draws with this module's helpers
+    for k, mx in _repeat(cam, 900, .28):
+        for dx, s in ((0, .42), (190, .30), (-150, .22)):
+            c.save()
+            c.translate(mx + 330 + dx - 14 * t * (1 if s > .25 else .8), 716 - 160 * s)
+            c.scale(-s, s)
+            mammoth(c, t + dx)
+            c.restore()
+    _ridge(c, 780, 9, cam * .45, 22, (white[1], white[2], white[3]), 36)
+    dry = _dry(look)[0]
+    _tufts(c, cam, 860, 260, dry, t, 34, .6)
+    _path(c, dict(look, path=white), cam, pebbles=False)
+    _tufts(c, cam, 930, 520, dry, t, 46)
+    for i in range(70):
+        rnd = random.Random(i + 300)
+        sx = (rnd.uniform(0, d.W) - cam * rnd.uniform(.5, 1.2) - t * rnd.uniform(40, 120)) % d.W
+        d.circle(c, sx, (rnd.uniform(0, d.H) + t * rnd.uniform(50, 110)) % d.H, rnd.uniform(1.5, 5))
+        fill(c, "#ffffff", rnd.uniform(.4, .9))
+
+
+def village(c, t, look, cam):
+    """One of the first farming villages: houses of mud with flat roofs, and a field of wheat."""
+    _sky(c, t, look, cam)
+    near, mid, far, path = _dry(look)
+    _ridge(c, 640, 2, cam * .1, 40, far, 40)
+    _ridge(c, 740, 7, cam * .22, 22, tuple(d_mix(v, look["near"][0], .4) for v in mid), 36)
+    from .things import mudhouse                                            # things.py draws with this module's helpers
+    for k, x in _repeat(cam, 520, .5):
+        rnd = random.Random(k * 9 + 1)
+        for dx, s in ((0, rnd.uniform(.80, .95)), (250, rnd.uniform(.58, .72))):
+            c.save()
+            c.translate(x + dx, 850 - 190 * s)
+            c.scale(s, s)
+            mudhouse(c, t, .42 * look["star"])
+            c.restore()
+    for row, (y, h) in enumerate(((880, 74), (912, 88))):                   # the field
+        for k, x in _repeat(cam, 34, .85 + .15 * row):
+            sway = 7 * math.sin(t * 1.4 + x / 120)
+            limb(c, [(x, y + 10), (x + sway, y - h)], 5, near[1])
+            c.save()
+            c.translate(x + sway, y - h)
+            c.rotate(.12 + sway / 60)
+            c.scale(.42, 1)
+            d.circle(c, 0, 0, 17)
+            c.restore()
+            fill(c, near[0] if k % 2 else mid[0])
+    _path(c, dict(look, path=path), cam)
+
+
 PLACES = {"home": home, "street": street, "shop": shop, "office": office, "countryside": countryside, "ocean": ocean,
           "seabed": seabed, "space": space, "bedroom": bedroom, "lab": lab, "studio": studio, "ice": ice, "mind": mind,
-          "oldcity": oldcity, "valley": valley}
+          "oldcity": oldcity, "valley": valley, "savanna": savanna, "cave": cave, "tundra": tundra, "village": village, "shore": shore}
 FOOT = {**dict.fromkeys(INDOORS, "#4a2838"), "mind": "#2f1456"}         # below the frame in a Short; others: the look
 
 
@@ -1139,7 +1333,7 @@ def ground(spec):
     place, time = setting(spec)
     if place is None:
         return None, None
-    if place == "ice":
+    if place in ("ice", "tundra"):
         return GROUND, rgb(_snow(TIMES[time])[3])
     return GROUND, rgb(FOOT.get(place, TIMES[time]["path"][3]))
 
@@ -1154,7 +1348,7 @@ def _facing_left(member, i, n):
 
 def _look(spec):
     """The colours of a "story" scene; "lights": false puts its lamps and windows out."""
-    look = TIMES[spec.get("time", "sunset")]
+    look = dict(TIMES[spec.get("time", "sunset")], hands=spec.get("hands", False))
     return look if spec.get("lights", True) else dict(look, out=True, lit="#1a2148")
 
 
@@ -1206,6 +1400,13 @@ def people(c, t, dur, spec, reveals):
             bubbles.append((m, x, d.pop(d.win(t, at, .4))))
     if spec["place"] == "shop":
         shop_counter(c)
+    if spec["place"] == "cave" and not look.get("out"):
+        from .things import campfire               # things.py draws with this module's helpers
+        c.save()
+        c.translate(1125, 962)
+        c.scale(.56, .56)
+        campfire(c, t)
+        c.restore()
     if spec["place"] == "countryside":
         for k, x in _repeat(4000 + (cam or t * 10), 560, 1.5):
             rnd = random.Random(k * 13 + 5)
