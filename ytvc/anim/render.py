@@ -13,7 +13,7 @@ from ..pack import PACK, scene_files
 from ..timeline import _matches, frames, layout
 from . import spec as spec_mod
 from . import draw as d
-from . import bold, maps
+from . import bold, maps, pops
 from .draw import FPS, H, W
 from .scenes import SCENES, bg_kind, is_bold
 
@@ -52,22 +52,22 @@ def reveals(spec, start, end, words, chapter_start, where):
     where (str): "Scene N", for messages.
 
     Returns:
-    list[float]: One time per part (see spec.parts).
+    list[float]: One time per part (see spec.parts), then one per text in "pops".
     """
     if spec["type"] == "map":
         maps.check(spec, where)               # also fetches the map data before the workers need it
     parts = spec_mod.parts(spec)
     dur = (end - start) / FPS
-    times = []
-    for part in parts:
-        if part.get("at"):
-            hits = [chapter_start + frames(words[k].start) for k in _matches(words, part["at"])]
-            inside = [f for f in hits if start <= f < end]
-            if not inside:
-                raise PackError(f"{where}: \"{part['at']}\" is not spoken during this scene.")
-            times.append((inside[0] - start) / FPS)
-        else:
-            times.append(None)
+
+    def spoken(part):
+        if not part.get("at"):
+            return None
+        hits = [chapter_start + frames(words[k].start) for k in _matches(words, part["at"])]
+        inside = [f for f in hits if start <= f < end]
+        if not inside:
+            raise PackError(f"{where}: \"{part['at']}\" is not spoken during this scene.")
+        return (inside[0] - start) / FPS
+    times = [spoken(part) for part in parts]
     i = 0
     while i < len(times):
         if times[i] is not None:
@@ -89,7 +89,20 @@ def reveals(spec, start, end, words, chapter_start, where):
             run = _spread(before, after, k)
         times[i:j] = run
         i = j
-    return times
+    texts = [spoken(p) for p in spec.get("pops", [])]
+    return times + [FIRST if at is None else at for at in texts]
+
+
+def _scene(c, t, dur, spec, rev, zoom):
+    """One frame of a scene at 1920x1080, pushed in by `zoom`, with its texts on top (those don't move)."""
+    n = len(spec_mod.parts(spec))
+    c.save()
+    c.translate(W / 2, H / 2)
+    c.scale(zoom, zoom)
+    c.translate(-W / 2, -H / 2)
+    SCENES[spec["type"]](c, t, dur, spec, rev[:n])
+    c.restore()
+    pops.draw(c, t, spec.get("pops", []), rev[n:])
 
 
 def draw_frame(job):
@@ -98,10 +111,7 @@ def draw_frame(job):
     surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
     c = cairo.Context(surf)
     z = 1 + 0.025 * t / max(dur, 0.1)                                # slow push-in keeps still scenes alive
-    c.translate(W / 2, H / 2)
-    c.scale(z, z)
-    c.translate(-W / 2, -H / 2)
-    SCENES[spec["type"]](c, t, dur, spec, rev)
+    _scene(c, t, dur, spec, rev, z)
     surf.flush()
     return bytes(surf.get_data())
 
@@ -142,10 +152,7 @@ def draw_portrait_frame(job):
     z = 1 + 0.025 * t / max(dur, 0.1)
     c.translate(0, P_TOP)
     c.scale(P_SCALE, P_SCALE)
-    c.translate(W / 2, H / 2)
-    c.scale(z, z)
-    c.translate(-W / 2, -H / 2)
-    SCENES[spec["type"]](c, t, dur, dict(spec, _no_bg=True), rev)
+    _scene(c, t, dur, dict(spec, _no_bg=True), rev, z)
     surf.flush()
     return bytes(surf.get_data())
 

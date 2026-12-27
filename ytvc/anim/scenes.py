@@ -430,9 +430,12 @@ def place(c, t, dur, spec, reveals):
 
 # ------------------------------------------------------------------ story (bold style only)
 def story(c, t, dur, spec, reveals):
-    if not spec.get("_no_bg"):
+    c.save()
+    if not spec.get("_no_bg"):                 # a Short paints its own backdrop, so it always shows the wide view
+        bold.frame_view(c, spec)
         bold.backdrop(c, t, spec)
     bold.people(c, t, dur, spec, reveals)
+    c.restore()
     parts.heading(c, t, spec.get("title", ""), start=0.1)
 
 

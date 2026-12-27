@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.20.0 - 2026-12-27
+
+### Added
+- `pops`: short texts over any bold scene that come in when their words are spoken: a day counter, a number that counts
+  up, a word and a name card. `tired` (0 to 3) makes the letters tremble, blur and sag.
+- `"view": "close"` for `story` scenes: a close-up of the first person's face.
+
 ## 0.19.0 - 2026-12-27
 
 ### Added

@@ -9,6 +9,9 @@ PLACES = ("home", "street", "shop", "office", "countryside", "ocean", "seabed", 
           "bedroom", "lab", "studio", "ice", "mind")
 TIMES = ("day", "sunset", "night")
 AURORA_PLACES = ("home", "street", "countryside", "ocean", "bedroom", "ice")      # where "time": "aurora" can be seen
+POPS = {"day": ("text",), "number": ("value",), "word": ("text",), "name": ("text",)}      # kind -> what it needs
+POP_KEYS = {"day": {"text", "sub", "side"}, "number": {"value", "prefix", "suffix", "sub", "side"}, "word": {"text", "sub", "side"},
+            "name": {"text", "sub"}}
 MOODS = ("happy", "sad", "think", "surprised", "angry")
 COLOR_NAMES = ("blue", "red", "green", "yellow", "purple", "orange", "navy", "grey")
 ICON_NAMES = (
@@ -33,7 +36,7 @@ TYPES = {
     "place": (("icon",), ("title", "bg"), None, None),
     "map": (("items",), ("title", "bg", "focus"),
             ("country", "place", "route", "lat", "lon", "label", "color", "icon", "at"), (1, 8)),
-    "story": (("place",), ("time", "cast", "title"), None, None),
+    "story": (("place",), ("time", "cast", "title", "view"), None, None),
 }
 ITEM_NEEDS = {"icons": ("icon",), "flow": ("icon",), "compare": ("label",), "bars": ("label", "value"),
               "pie": ("label", "value"), "timeline": ("label",)}
@@ -94,6 +97,33 @@ def _map_item(it, where):
         raise PackError(f"{where}: the first and last stop of a route need a name.")
 
 
+def _tired(m, where):
+    if "tired" in m and (type(m["tired"]) is not int or not 0 <= m["tired"] <= 3):
+        raise PackError(f"{where}: \"tired\" must be 0, 1, 2 or 3 (3 is worst).")
+
+
+def _pops(items, where):
+    """Checks "pops", the short texts over a scene."""
+    if not isinstance(items, list) or not all(isinstance(p, dict) for p in items):
+        raise PackError(f"{where}: \"pops\" must be a list like [{{\"kind\": \"word\", \"text\": \"Microsleep\"}}].")
+    if not 1 <= len(items) <= 3:
+        raise PackError(f"{where}: \"pops\" takes 1-3 texts, not {len(items)}.")
+    for i, p in enumerate(items, 1):
+        at = f"{where} text {i}"
+        _one_of(p.get("kind"), tuple(POPS), "kind", at)
+        extra = set(p) - POP_KEYS[p["kind"]] - {"kind", "at", "tired"}
+        if extra:
+            raise PackError(f"{at}: a \"{p['kind']}\" doesn't use {', '.join(sorted(extra))}.")
+        for k in POPS[p["kind"]]:
+            v = p.get(k)
+            if not (type(v) in (int, float) if k == "value" else isinstance(v, str) and v.strip()):
+                raise PackError(f"{at}: a \"{p['kind']}\" needs \"{k}\" ({'a number' if k == 'value' else 'some words'}).")
+        if not all(isinstance(p.get(k, ""), str) for k in ("sub", "prefix", "suffix", "at")):
+            raise PackError(f"{at}: sub, prefix, suffix and at must be words in quotes.")
+        _one_of(p.get("side", "right"), ("left", "right") + (("center",) if p["kind"] != "day" else ()), "side", at)
+        _tired(p, at)
+
+
 def _one_of(value, allowed, what, where):
     if value not in allowed:
         raise PackError(f"{where}: unknown {what} \"{value}\" (use {', '.join(allowed)}).")
@@ -122,14 +152,21 @@ def _story(spec, where):
         _one_of(m.get("mood", "happy"), MOODS, "mood", at)
         _one_of(m.get("face", "left"), ("left", "right"), "face", at)
         _one_of(m.get("wear", "blue"), COLOR_NAMES, "wear", at)
-        if "tired" in m and (type(m["tired"]) is not int or not 0 <= m["tired"] <= 3):
-            raise PackError(f"{at}: \"tired\" must be 0, 1, 2 or 3 (3 is worst).")
+        _tired(m, at)
         if "holds" in m:
             _icon(m["holds"], at)
         if "say" in m and (not isinstance(m["say"], str) or not m["say"].strip()):
             raise PackError(f"{at}: \"say\" must be some words.")
         if "at" in m and "say" not in m:
             raise PackError(f"{at}: \"at\" needs \"say\" (it is when they speak).")
+    _one_of(spec.get("view", "wide"), ("wide", "close"), "view", where)
+    if spec.get("view") == "close":
+        if not cast:
+            raise PackError(f"{where}: a close view needs somebody in \"cast\" (it shows the first one's face).")
+        if any(m.get("say") for m in cast):
+            raise PackError(f"{where}: a close view has no speech bubble; use \"pops\" or the wide view.")
+        if cast[0].get("do") == "walk":
+            raise PackError(f"{where}: somebody in a close view can't walk.")
 
 
 def validate(spec, where, style="classic"):
@@ -150,12 +187,16 @@ def validate(spec, where, style="classic"):
     for k in need:
         if k not in spec:
             raise PackError(f"{where}: a \"{kind}\" animation needs \"{k}\".")
-    extra = set(spec) - set(need) - set(opt) - {"type"}
+    extra = set(spec) - set(need) - set(opt) - {"type", "pops"}
     if extra:
         raise PackError(f"{where}: \"{kind}\" doesn't use {', '.join(sorted(extra))}.")
     if style != "bold" and (kind == "story" or "who" in spec):
         what = "a \"story\" animation" if kind == "story" else "\"who\""
         raise PackError(f"{where}: {what} needs \"style\": \"bold\" at the top of story.json.")
+    if "pops" in spec:
+        if style != "bold":
+            raise PackError(f"{where}: \"pops\" needs \"style\": \"bold\" at the top of story.json.")
+        _pops(spec["pops"], where)
     if kind == "story":
         _story(spec, where)
     if "who" in spec:
