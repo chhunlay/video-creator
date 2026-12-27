@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.12.0 - 2026-12-27
+
+### Added
+- Animated maps: a `"map"` scene for `ytvc animate` with countries whose borders draw in and fill, places marked by
+  pins, and routes that travel between stops with an optional icon. The map frames its items by itself (also across the
+  Pacific), keeps labels apart, follows the voice with `"at"`, has a night look, and fills the tall frame in Shorts.
+- Map data from Natural Earth (public domain, today's borders), downloaded once and checked.
+
 ## 0.11.0 - 2026-12-27
 
 ### Added
