@@ -30,6 +30,7 @@ SAMPLES = {
     "timeline": {"type": "timeline", "items": [{"date": "1694", "label": "Bank of England"},
                                                {"date": "1971", "label": "End of gold standard", "icon": "gold"}]},
     "place": {"type": "place", "icon": "bank", "title": "The bank", "bg": "night"},
+    "map": {"type": "map", "items": [{"country": "Serbia"}, {"route": ["Vienna", "Sarajevo"], "icon": "car"}]},
 }
 
 

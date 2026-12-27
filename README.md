@@ -19,7 +19,7 @@
 - **`ytvc voice`**: speaks `script.md` with a free voice that runs on the Mac (Kokoro) and transcribes it.
 - **`ytvc draft`**: a first `story.json` (one scene per sentence) and a `Shot list.txt` for the pictures.
 - **`ytvc animate`**: draws the scenes that have an `"anim"` entry as flat-vector animations timed to the voice
-  (titles, icon rows, flows, comparisons, bar and pie charts, counters, a talking character, timelines, places).
+  (titles, icon rows, flows, comparisons, bar and pie charts, counters, a talking character, timelines, places, maps).
 - **`ytvc imagine`**: free AI pictures made on the Mac (FLUX.1 schnell) for scenes with an `"ai"` prompt.
 - **`ytvc check`**: copies the pack into `Pack Media/` with clean names (`Scene 001.jpg`, `Chapter 1.mp3`),
   gives every picture the same size, re-encodes videos so Premiere imports them, skips character sheets and
@@ -50,7 +50,7 @@ Tested by rebuilding *The Wrong Turn That Started WWI*: all 83 cuts within 0.3 s
 ```bash
 brew install ffmpeg whisper-cpp
 python3 -m venv .venv && .venv/bin/pip install -e '.[dev,voice,anim,ai]'
-.venv/bin/pytest            # 136 tests
+.venv/bin/pytest            # 185 tests
 ```
 
 The Inter font downloads into `fonts/` on the first build, the Kokoro voice model (~340 MB) into
@@ -187,6 +187,7 @@ exactly as long as the scene's slot. A scene that already has a file is skipped,
 | `pie` | `items` (2–6): `label`, `value`, `color` | `title` |
 | `timeline` | `items` (2–6): `date`, `label`, `icon` | `title` |
 | `place` | `icon` (shown big, people walk past) | `title` |
+| `map` | `items` (1–8): countries, places and routes ([Maps](#maps)) | `title`, `focus` |
 
 - Every type takes `bg`: `sky`, `plain`, `city` or `night` (defaults: title/person `sky`, place `city`, others `plain`).
 - An item's `at` makes it appear when that phrase is spoken in the scene; items without `at` keep their order and
@@ -195,6 +196,29 @@ exactly as long as the scene's slot. A scene that already has a file is skipped,
 - Icons: coin, cash, bank, house, car, shop, card, phone, person, people, chart_up, chart_down, clock, piggy, gold,
   shield, lock, question, idea, globe, factory, briefcase, school, heart, warning, check, cross, cart, gift, plane,
   document, calendar, percent, fire, tree, star.
+
+### Maps
+
+```json
+{"type": "map", "title": "June 1914", "items": [
+  {"country": ["Austria", "Hungary"], "label": "Austria-Hungary", "color": "red", "at": "the empire"},
+  {"country": "Serbia", "at": "Serbia"},
+  {"route": ["Vienna", "Sarajevo"], "icon": "car", "at": "travelled"},
+  {"place": "Sarajevo", "at": "Sarajevo"}]}
+```
+
+- Each item is one of:
+  - `country`: its border draws in, then it fills. A list of countries shows as one, with one label.
+  - `place`: a pin drops on a city or country.
+  - `route`: a line travels through 2–8 stops, with an optional `icon` riding along.
+- The map frames all items by itself; `"focus": ["Portugal", "Turkey"]` frames something else. `"bg": "night"` is a dark map.
+- Names are the everyday English ones; a wrong name is refused with a suggestion. When several cities share a name the
+  biggest is used, or say which: `"Birmingham, Alabama"`. For old or small places give coordinates, also as a route
+  stop: `{"place": "Constantinople", "lat": 41.0, "lon": 28.9}`.
+- **Borders are today's**, drawn as they are controlled in practice, which can differ from a country's own claims.
+  There are no historical borders: a list of modern countries only approximates an old empire.
+- The data is [Natural Earth](https://www.naturalearthdata.com/) (public domain, no credit needed), 8 MB downloaded
+  once into `~/Library/Application Support/ytvc/maps/`.
 
 ## Shorts and thumbnails
 
@@ -254,7 +278,7 @@ ytvc/outputs.py     changes, captions, description, credits, version number
 ytvc/feedback.py    Claude Updater panel feedback
 ytvc/build.py       build command
 ytvc/review.py      Review.html, the page to check before Premiere
-ytvc/anim/          animate: spec checks, drawing kit, icons, scene types, renderer; thumb.py thumbnails
+ytvc/anim/          animate: spec checks, drawing kit, icons, scene types, maps, renderer; thumb.py thumbnails
 ytvc/short.py       vertical Shorts cut from the long video
 ytvc/imagine.py     AI pictures (FLUX.1 schnell via mflux)
 docs/superpowers/   design spec and implementation plan

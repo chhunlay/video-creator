@@ -23,6 +23,8 @@ TYPES = {
     "pie": (("items",), ("title", "bg"), ("label", "value", "color", "at"), (2, 6)),
     "timeline": (("items",), ("title", "bg"), ("date", "label", "icon", "at"), (2, 6)),
     "place": (("icon",), ("title", "bg"), None, None),
+    "map": (("items",), ("title", "bg", "focus"),
+            ("country", "place", "route", "lat", "lon", "label", "color", "icon", "at"), (1, 8)),
 }
 ITEM_NEEDS = {"icons": ("icon",), "flow": ("icon",), "compare": ("label",), "bars": ("label", "value"),
               "pie": ("label", "value"), "timeline": ("label",)}
@@ -40,6 +42,42 @@ def parts(spec):
     if spec["type"] == "person":
         return [spec] if spec.get("say") else []
     return list(spec.get("items", []))
+
+
+def _coords(it, where):
+    if ("lat" in it) != ("lon" in it):
+        raise PackError(f"{where}: give both \"lat\" and \"lon\".")
+    for k, top in (("lat", 85), ("lon", 180)):
+        v = it.get(k, 0)
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not -top <= v <= top:
+            raise PackError(f"{where}: \"{k}\" must be a number from -{top} to {top}.")
+
+
+def _names(v):
+    return isinstance(v, list) and bool(v) and all(isinstance(x, str) and x.strip() for x in v)
+
+
+def _map_item(it, where):
+    if len({"country", "place", "route"} & set(it)) != 1:
+        raise PackError(f"{where} needs one of country, place or route.")
+    if "place" not in it and ("lat" in it or "lon" in it):
+        raise PackError(f"{where}: \"lat\" and \"lon\" only go with \"place\".")
+    if "icon" in it and "route" not in it:
+        raise PackError(f"{where}: \"icon\" only goes with \"route\" (it travels along it).")
+    if "country" in it and not _names(it["country"] if isinstance(it["country"], list) else [it["country"]]):
+        raise PackError(f"{where}: \"country\" must be a name, or a list of names to show as one.")
+    if "place" in it and not _names([it["place"]]):
+        raise PackError(f"{where}: \"place\" must be a name.")
+    _coords(it, where)
+    if "route" not in it:
+        return
+    if not isinstance(it["route"], list) or not 2 <= len(it["route"]) <= 8:
+        raise PackError(f"{where}: \"route\" must be a list of 2-8 stops.")
+    for n, stop in enumerate(it["route"], 1):
+        if isinstance(stop, dict) and set(stop) <= {"place", "lat", "lon"} and _names([stop.get("place")]):
+            _coords(stop, f"{where} stop {n}")
+        elif not _names([stop]):
+            raise PackError(f"{where} stop {n} must be a name or {{\"place\", \"lat\", \"lon\"}}.")
 
 
 def validate(spec, where):
@@ -70,6 +108,8 @@ def validate(spec, where):
         _icon(spec["icon"], where)
     if kind == "counter" and not isinstance(spec["value"], (int, float)):
         raise PackError(f"{where}: counter \"value\" must be a number.")
+    if kind == "map" and "focus" in spec and not _names(spec["focus"]):
+        raise PackError(f"{where}: \"focus\" must be a list of countries or places to frame.")
     if item_keys is None:
         return
     items = parts(spec)
@@ -84,6 +124,8 @@ def validate(spec, where):
         for k in ITEM_NEEDS.get(kind, ()):
             if k not in it:
                 raise PackError(f"{where}: item {i} needs \"{k}\".")
+        if kind == "map":
+            _map_item(it, f"{where} item {i}")
         if "icon" in it:
             _icon(it["icon"], f"{where} item {i}")
         if "color" in it and it["color"] not in COLOR_NAMES:
