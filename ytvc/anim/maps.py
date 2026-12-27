@@ -6,6 +6,7 @@ import difflib
 import hashlib
 import json
 import math
+import random
 import unicodedata
 import urllib.request
 from dataclasses import dataclass
@@ -15,6 +16,7 @@ from pathlib import Path
 import cairo
 
 from . import draw as d
+from . import parts
 from .icons import icon
 from ..errors import PackError
 
@@ -39,6 +41,16 @@ EXTENT = (-450, -1700, 2370, 3150)
 LABEL_SIZE, LABEL_H = 44, 74
 BADGE = (0.24, 0.31, 0.46)                  # behind a travelling icon: white and coloured icons both show on it
 LIGHT = {"sea": (0.70, 0.86, 0.95), "land": (0.96, 0.93, 0.85), "line": (0.77, 0.72, 0.62)}
+BOLD = {   # sea: middle to edge; shallow: bands along the coast; land: (base, shadow, light)
+    "sky": dict(sea=("#2fa3dc", "#1a6fb8"), shallow="#7fdcf0", land=("#7ccb7a", "#2f8a6a", "#b4e88e"), line="#4fa56c",
+                edge="#0d3a6a", cloud="#ffffff"),
+    "plain": dict(sea=("#4a2a9c", "#23115c"), shallow="#8a4fd0", land=("#c4568f", "#5c1f6e", "#ff9a8a"), line="#8f3480",
+                  edge="#0f0529", cloud="#ffb0c0"),
+    "night": dict(sea=("#1d3278", "#0b1440"), shallow="#3a63b8", land=("#3d5a9e", "#16245c", "#7a9be0"), line="#2a4080",
+                  edge="#03051a", cloud="#9fb0ff"),
+}
+BOLD["city"] = BOLD["plain"]
+LIFT = 13                                   # how far a highlighted country rises off the map
 NIGHT = {"sea": (0.07, 0.10, 0.20), "land": (0.19, 0.24, 0.37), "line": (0.33, 0.39, 0.54)}
 
 
@@ -577,11 +589,245 @@ def _draw_pin(c, x, y, t, col):
     d.fill(c, d.WHITE, k)
 
 
+def _bold_ground(c, t, look, view):
+    """Sea with depth and shallow bands along the coast, and land that stands above it."""
+    g = cairo.RadialGradient(d.W / 2, d.H / 2, 100, d.W / 2, d.H / 2, 1300)
+    g.add_color_stop_rgb(0, *parts.rgb(look["sea"][0]))
+    g.add_color_stop_rgb(1, *parts.rgb(look["sea"][1]))
+    c.set_source(g)
+    c.paint()
+    for i in range(70):                                              # little waves drifting on the water
+        rnd = random.Random(i)
+        x = (rnd.uniform(-300, d.W + 300) + t * rnd.uniform(6, 16) + 300) % (d.W + 600) - 300
+        y, w = rnd.uniform(-900, d.H + 900), rnd.uniform(18, 46)
+        c.move_to(x - w, y)
+        c.curve_to(x - w * .5, y - 9, x - w * .5, y - 9, x, y)
+        c.curve_to(x + w * .5, y - 9, x + w * .5, y - 9, x + w, y)
+        d.stroke(c, parts.rgb(look["shallow"]), 4, .32 + .22 * math.sin(t * 1.5 + i))
+    land, borders = _world(view)
+    for w, a in ((74, .16), (44, .20), (20, .30)):
+        c.append_path(land)
+        d.stroke(c, parts.rgb(look["shallow"]), w, a)
+    base, dark, lit = look["land"]
+    c.save()
+    c.translate(0, 11)
+    c.append_path(land)
+    parts.fill(c, dark)
+    c.restore()
+    c.append_path(land)
+    g = cairo.LinearGradient(d.W, 0, 0, d.H)                          # light from the upper right, like the scenes
+    g.add_color_stop_rgb(0, *parts.rgb(parts.d_mix(base, lit, .55)))
+    g.add_color_stop_rgb(.55, *parts.rgb(base))
+    g.add_color_stop_rgb(1, *parts.rgb(parts.d_mix(base, dark, .35)))
+    c.set_source(g)
+    c.fill()
+    c.append_path(borders)
+    d.stroke(c, parts.rgb(look["line"]), 2.5, .8)
+
+
+def _bold_country(c, key, i, tone, g):
+    """A country that rises off the map with a thick side; g is how far it is up."""
+    base, dark, lit = tone
+    fill_path, border, _ = _shape(key, i)
+    c.set_fill_rule(cairo.FILL_RULE_EVEN_ODD)
+    c.save()
+    c.translate(-6 * g, 16 * g)
+    c.append_path(fill_path)
+    parts.fill(c, "#12062b", .35 * g)
+    c.restore()
+    for dy in range(int(LIFT * g), 0, -3):
+        c.save()
+        c.translate(0, dy - LIFT * g + 8)
+        c.append_path(fill_path)
+        parts.fill(c, dark, g)
+        c.restore()
+    c.translate(0, -LIFT * g)
+    c.append_path(fill_path)
+    x0, y0, x1, y1 = c.path_extents()
+    shine = cairo.LinearGradient(x1, y0, x0, y1)
+    shine.add_color_stop_rgba(0, *parts.rgb(lit), g)
+    shine.add_color_stop_rgba(.5, *parts.rgb(base), g)
+    shine.add_color_stop_rgba(1, *parts.rgb(parts.d_mix(base, dark, .5)), g)
+    c.set_source(shine)
+    c.fill()
+    c.append_path(border)
+    d.stroke(c, parts.rgb(parts.d_mix(lit, "#ffffff", .5)), 3.5, g)
+    c.set_fill_rule(cairo.FILL_RULE_WINDING)
+
+
+def _at_share(line, k):
+    """The point at share k of a route's length."""
+    reach = line[-1][2] * k
+    for (ax, ay, a), (bx, by, b) in zip(line, line[1:]):
+        if reach <= b:
+            f = (reach - a) / ((b - a) or 1)
+            return ax + (bx - ax) * f, ay + (by - ay) * f
+    return line[-1][:2]
+
+
+def _bold_route(c, t, line, stops, k, tone, ic, pinned):
+    """A glowing line with lights running along it, also after it has arrived."""
+    base, dark, lit = tone
+    reach = line[-1][2] * k
+    pts = [p[:2] for p in line if p[2] < reach] + [_at_share(line, k)]
+
+    def trace(dy=0.0):
+        c.move_to(pts[0][0], pts[0][1] + dy)
+        for x, y in pts[1:]:
+            c.line_to(x, y + dy)
+    trace(12)
+    d.stroke(c, parts.rgb("#12062b"), 12, .32)
+    for w, a in ((44, .14), (28, .24)):
+        trace()
+        d.stroke(c, parts.rgb(base), w, a)
+    for w, col in ((15, dark), (9, base), (3, lit)):
+        trace()
+        d.stroke(c, parts.rgb(col), w)
+    n = max(2, int(line[-1][2] / 230))
+    for i in range(n):
+        u = (t * 210 / max(line[-1][2], 1) + i / n) % 1.0
+        if u < k:
+            x, y = _at_share(line, u)
+            parts.glow(c, x, y, 26, "#fff6c8", .85)
+            d.circle(c, x, y, 5.5)
+            parts.fill(c, "#ffffff")
+    for x, y, mark in stops:
+        if k >= mark:
+            ring = (t * .55) % 1.0
+            d.circle(c, x, y, 16 + 32 * ring)
+            d.stroke(c, parts.rgb(lit), 4, .7 * (1 - ring))
+            for r, col in ((18, dark), (15, base), (8, "#ffffff")):
+                d.circle(c, x, y, r)
+                parts.fill(c, col)
+    x, y = pts[-1]
+    if ic:
+        size = 1 - d.smooth((k - 0.93) / 0.07) if pinned else 1
+        if size > 0:
+            y -= 74 + 5 * math.sin(t * 4)
+            parts.badge(c, x, y, 50, tone, size)
+            parts.icon(c, ic, x, y, 68, size)
+    elif k < 1:
+        parts.glow(c, x, y, 60, lit, .9)
+        d.circle(c, x, y, 12)
+        parts.fill(c, "#ffffff")
+
+
+def _bold_pin(c, x, y, t, tone):
+    """A solid pin that drops and bounces, its shadow growing as it lands."""
+    base, dark, lit = tone
+    k = d.pop(d.win(t, 0, 0.5))
+    for i in range(2):
+        ring = (t * .6 + i / 2) % 1.0
+        if t > 0.4:
+            c.save()
+            c.translate(x, y)
+            c.scale(1, .5)
+            d.circle(c, 0, 0, 16 + 70 * ring)
+            c.restore()
+            d.stroke(c, parts.rgb(lit), 5, 0.7 * (1 - ring))
+    c.save()
+    c.translate(x, y)
+    c.scale(1, .4)
+    d.circle(c, 0, 0, 22 * min(1, k))
+    c.restore()
+    parts.fill(c, "#12062b", .5)
+    c.save()
+    c.translate(x, y - 150 * (1 - min(k, 1.15)))
+
+    def drop():
+        c.move_to(0, 0)
+        c.curve_to(-8, -26, -40, -46, -40, -80)
+        c.arc(0, -80, 40, math.pi, 2 * math.pi)
+        c.curve_to(40, -46, 8, -26, 0, 0)
+        c.close_path()
+    drop()
+    parts.fill(c, base, min(1, k))
+    c.save()
+    drop()
+    c.clip()
+    c.rectangle(-50, -130, 34, 140)
+    parts.fill(c, dark, min(1, k))
+    c.rectangle(20, -130, 40, 140)
+    parts.fill(c, lit, min(1, k))
+    c.restore()
+    d.circle(c, 0, -80, 17)
+    parts.fill(c, parts.CREAM, min(1, k))
+    c.restore()
+
+
+def _bold_label(c, lb, k, tone):
+    """A pale plate with a coloured foot."""
+    x0, y0, x1, y1 = lb.box
+    x, y, w, h = (x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0
+    if lb.leader:
+        c.move_to(x, y)
+        c.line_to(*lb.leader)
+        d.stroke(c, parts.rgb(parts.CREAM), 5, min(1.0, k))
+        d.circle(c, *lb.leader, 9 * k)
+        parts.fill(c, parts.CREAM)
+    c.save()
+    c.translate(x, y)
+    c.scale(k, k)
+    for dy, col, a in ((13, "#12062b", .35), (6, tone[1], 1), (0, parts.CREAM, 1)):
+        d.rrect(c, -w / 2, -h / 2 + dy, w, h, 18)
+        parts.fill(c, col, a)
+    d.text(c, lb.text, 0, 0, LABEL_SIZE, col=parts.rgb(parts.INK), max_w=w - 36)
+    c.restore()
+
+
+def _bold_map(c, t, dur, spec, reveals):
+    """The map in the bold style: the same plan (places, sizes, timing) as the classic one."""
+    key = json.dumps({k: spec.get(k) for k in ("title", "items", "focus")}, sort_keys=True)
+    p, look = _plan(key), BOLD[spec.get("bg", "plain")]
+    tone = [parts.tones(it, i) for i, it in enumerate(spec["items"])]
+    c.save()
+    k = WIDE + (1 - WIDE) * d.smooth(d.win(t, 0, 1.8)) + .02 * t / max(dur, 1)
+    c.translate(d.W / 2, d.H / 2)
+    c.scale(k, k)
+    c.translate(-d.W / 2, -d.H / 2)
+    _bold_ground(c, t, look, p.view)
+    for i in p.countries:
+        g = d.pop(d.win(t, reveals[i], 0.6)) if t >= reveals[i] else 0
+        if g > 0:
+            c.save()
+            _bold_country(c, key, i, tone[i], min(g, 1.0))
+            c.restore()
+    for i in range(4):                                               # thin clouds passing under the labels
+        x = (i * 640 + t * (16 + 5 * i)) % (d.W + 700) - 350
+        for dx, dy, w in ((0, 0, 250), (60, -26, 140), (-40, 24, 170)):
+            d.rrect(c, x + dx - w / 2, 170 + i * 235 + dy, w, 26, 13)
+            parts.fill(c, look["cloud"], .13)
+    run = {i: travel_time(dur, reveals[i], len(p.stops[i]) - 1) for i in p.routes}
+    for i, line in p.routes.items():
+        if t >= reveals[i]:
+            _bold_route(c, t, line, p.stops[i], d.smooth(d.win(t, reveals[i], run[i])), tone[i],
+                        spec["items"][i].get("icon"), any(math.dist(line[-1][:2], xy) < 1 for xy in p.pins.values()))
+    for i, (x, y) in p.pins.items():
+        if t >= reveals[i]:
+            _bold_pin(c, x, y, t - reveals[i], tone[i])
+    for lb in p.labels:
+        at = reveals[lb.item] + (run[lb.item] * lb.after if lb.item in run else 0.35)
+        if t >= at:
+            _bold_label(c, lb, d.pop(d.win(t, at, 0.4)), tone[lb.item])
+    c.restore()
+    x0, y0, x1, y1 = c.clip_extents()                                # a Short shows more above and below
+    far = math.hypot(x1 - x0, y1 - y0) / 2
+    g = cairo.RadialGradient(d.W / 2, d.H / 2, far * .56, d.W / 2, (y0 + y1) / 2, far * 1.18)
+    g.add_color_stop_rgba(0, *parts.rgb(look["edge"]), 0)
+    g.add_color_stop_rgba(1, *parts.rgb(look["edge"]), .5)
+    c.set_source(g)
+    c.paint()
+    parts.heading(c, t, spec.get("title", ""), start=0.1)
+
+
 def draw_map(c, t, dur, spec, reveals):
     """Scene type "map"; same arguments as the scenes in scenes.py."""
+    if spec.get("_style") == "bold":
+        _bold_map(c, t, dur, spec, reveals)
+        return
     key = json.dumps({k: spec.get(k) for k in ("title", "items", "focus")}, sort_keys=True)
     p = _plan(key)
-    look = NIGHT if spec.get("bg", "night" if spec.get("_style") == "bold" else "plain") == "night" else LIGHT
+    look = NIGHT if spec.get("bg") == "night" else LIGHT
     cols = [d.COLORS.get(it.get("color"), d.ACCENTS[i % len(d.ACCENTS)]) for i, it in enumerate(spec["items"])]
     c.save()
     k = WIDE + (1 - WIDE) * d.smooth(d.win(t, 0, 1.8))
