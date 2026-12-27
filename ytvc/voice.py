@@ -62,6 +62,12 @@ def _write_wav(samples, rate, path):
                    str(path)])
 
 
+def spoken_text(pack_dir, n):
+    """What the free voice was given to say in a chapter; None when the voiceover did not come from script.md."""
+    f = Path(pack_dir) / "Script" / f"Chapter {n}.txt"
+    return f.read_text().partition("\n\n")[2] if f.exists() else None
+
+
 def make(folder, engine=None, force=False, listen=True, log=print):
     """
     Speaks every script chapter that has no voiceover yet (or whose text, voice or speed changed) and transcribes it.
@@ -110,6 +116,7 @@ def make(folder, engine=None, force=False, listen=True, log=print):
         out_dir.mkdir(exist_ok=True)
         for n in made:
             log(f"Chapter {n}: transcribing...")
-            words, _ = transcript.transcribe(voice_file(pack_dir, n), out_dir / f"Chapter {n}.json")
+            words, _ = transcript.transcribe(voice_file(pack_dir, n), out_dir / f"Chapter {n}.json",
+                                             spoken=spoken_text(pack_dir, n))
             (out_dir / f"Chapter {n}.txt").write_text(transcript.readable(words))
     return made

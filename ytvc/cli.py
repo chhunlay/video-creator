@@ -30,7 +30,7 @@ def cmd_listen(args):
             print(f"Chapter {n}: already transcribed")
             continue
         print(f"Chapter {n}: transcribing...", flush=True)
-        words, silences = transcript.transcribe(f, out, args.model)
+        words, silences = transcript.transcribe(f, out, args.model, voice.spoken_text(pack_dir, n))
         (out_dir / f"Chapter {n}.txt").write_text(transcript.readable(words))
         print(f"Chapter {n}: {len(words)} words, {len(silences)} pauses")
 

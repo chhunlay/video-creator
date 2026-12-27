@@ -50,3 +50,27 @@ def test_save_and_load_round_trip(tmp_path):
     transcript.save(p, [Word("Hi", 0.1, 0.4)], [(0.4, 0.9)])
     words, silences = transcript.load(p)
     assert words == [Word("Hi", 0.1, 0.4)] and silences == [(0.4, 0.9)]
+
+
+def said(text):
+    return [Word(w, i / 2, i / 2 + 0.4) for i, w in enumerate(text.split())]
+
+
+def heard(words):
+    return " ".join(w.text for w in words)
+
+
+def test_words_the_voice_was_never_given_are_dropped():
+    words = said("A radio. And the name The name of it. It was January. memory.")
+    kept = transcript.drop_invented(words, "A radio. And the name of it. It was January.")
+    assert transcript.normalize(heard(kept)) == "a radio and the name of it it was january"
+
+
+def test_a_repeated_last_line_is_dropped_but_a_real_repeat_stays():
+    words = said("Turns and turns. Knock on their door. knock on their door.")
+    assert heard(transcript.drop_invented(words, "Turns and turns. Knock on their door.")) == "Turns and turns. Knock on their door."
+
+
+def test_numbers_written_as_digits_are_kept():
+    words = said("It is 7:59 and 1.8 million, in 2011.")
+    assert transcript.drop_invented(words, "It is seven fifty nine and one point eight million, in twenty eleven.") == words

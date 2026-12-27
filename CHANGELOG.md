@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.1 - 2026-12-27
+
+### Fixed
+- Words the transcriber invents (a repeated last line, a stray word) no longer reach the captions of a story spoken
+  from `script.md`.
+
 ## 0.13.0 - 2026-12-27
 
 ### Added
