@@ -1,4 +1,4 @@
-"""The characters of the bold style: four people built from the same jointed body, shaded, who act out a scene."""
+"""The characters of the bold style: people built from the same jointed body, shaded, who act out a scene."""
 import math
 
 import cairo
@@ -65,7 +65,14 @@ PEOPLE = {
     "elder": dict(size=.97, head=1.0, coat=("#1f8f86", "#176b70", "#5fd6a8"), far="#2b1a55",
                   leg=("#3d2a78", "#7a4fb0"), skin=("#f08a68", "#d06a5c", "#ffb489"), hair=("#f7f2ff", "#cfc3ea"),
                   shoe="#2a0f3d", sole="#ff9a5c"),
+    "teen": dict(size=.92, head=1.08, coat=("#d8433f", "#a52c45", "#ff8468"), far="#2b3a6b", leg=("#40589c", "#7d9ae0"),
+                 skin=("#f0b08a", "#cf8570", "#ffd3ae"), hair=("#5a3320", "#8f5a34"), shoe="#f4efff", sole="#c42f4b"),
+    "host": dict(size=1.0, head=1.0, coat=("#3b3f7d", "#282a5c", "#666cb8"), far="#1f2150", leg=("#333770", "#5a60aa"),
+                 skin=("#eba47c", "#c97b66", "#ffcaa2"), hair=("#1c1230", "#54407c"), shoe="#140b28", sole="#6b5a8e"),
+    "scientist": dict(size=.99, head=1.0, coat=("#e8e6f7", "#b3aed6", "#ffffff"), far="#3a3560", leg=("#544d85", "#8179bb"),
+                      skin=("#b97850", "#935540", "#dba072"), hair=("#8d88ab", "#c3bfdc"), shoe="#2a1a3d", sole="#c9b8a0"),
 }
+PALE = ("#c9b3c4", "#8f7a9c", "#e2d3da")        # what tired skin fades towards
 HEIGHT = 520                      # of the man at scale 1, hat and hair included
 STEP = 5.2                        # walking pace, radians a second
 WALK_SPEED = 270                  # pixels a second at scale 1 that match STEP, so feet don't slide
@@ -127,10 +134,46 @@ def _pose(do, t, holds):
     return near + far
 
 
-def _face(c, p, who, mood, t, talking):
+def _tired_eye(c, tired, wide):
+    """The heavy lid and the bag of one eye, drawn over the eyeball at the origin."""
+    r = 10.5 * wide
+    deep = 4 + 3 * tired
+    c.move_to(-11, 7)
+    c.curve_to(-8, 9 + deep, 8, 9 + deep, 11, 7)
+    c.curve_to(6, 13, -6, 13, -11, 7)
+    fill(c, "#6a3f78", .45 + .12 * tired)
+    c.save()
+    d.circle(c, 0, 0, r + 1)
+    c.clip()
+    c.rectangle(-r - 2, -r - 2, 2 * r + 4, 2 * r * (.22, .38, .52)[tired - 1] + 2)
+    fill(c, "#8c5a78")
+    c.restore()
+
+
+def _messy(c, p, tired):
+    """Tufts of hair standing up, more and longer the more tired the person is."""
+    for x, y, dx, dy in ((-30, -58, -16, -26), (6, -62, 8, -30), (-46, -38, -26, -10), (30, -60, 20, -20),
+                         (-12, -62, -8, -32), (-50, -16, -24, 8))[:tired * 2]:
+        k = .75 + .12 * tired
+        nx, ny = -dy * .42, dx * .42                     # half the width of the tuft at its root
+        c.move_to(x - nx, y - ny)
+        c.curve_to(x - nx * .6 + dx * k * .5, y - ny * .6 + dy * k * .5, x + dx * k * .8, y + dy * k * .9, x + dx * k, y + dy * k)
+        c.curve_to(x + nx * .8 + dx * k * .5, y + ny * .8 + dy * k * .5, x + nx, y + ny, x + nx, y + ny)
+        c.close_path()
+        fill(c, p["hair"][0])
+
+
+def _glasses(c):
+    for ex in (12, 41):
+        d.circle(c, ex, -8, 15)
+        d.stroke(c, rgb("#2a1a4a"), 4)
+    limb(c, [(-3, -9), (-34, -14)], 4, "#2a1a4a")
+
+
+def _face(c, p, who, mood, t, talking, tired=0):
     base, dark, lit = p["skin"]
     look = 1.5 * math.sin(t * .8)
-    blink = (t + len(who)) % 3.1 < .12
+    blink = (t + len(who)) % (3.1 - .4 * tired) < .12 + .12 * tired      # tired people blink slower and more often
     wide = {"surprised": 1.3, "sad": .9}.get(mood, 1.0)
     for ex in (12, 41):
         if blink:
@@ -144,6 +187,8 @@ def _face(c, p, who, mood, t, talking):
         fill(c, "#ffffff")
         d.circle(c, 2.5 + look, 1.5 if mood == "sad" else (-2.5 if mood == "think" else 0), 6)
         fill(c, "#1f0c30")
+        if tired:
+            _tired_eye(c, tired, wide)
         c.restore()
     # inner end of each brow is on the side of the nose bridge between the eyes (x = 27)
     inner, outer = {"happy": (-30, -29), "sad": (-34, -24), "think": (-28, -32), "surprised": (-37, -37),
@@ -159,6 +204,8 @@ def _face(c, p, who, mood, t, talking):
         fill(c, p["hair"][0])
         blob(c, [(-20, 12), (4, 20), (6, 60), (-10, 62)])
         fill(c, p["hair"][1])
+    if who == "scientist":
+        _glasses(c)
     mx, my = 32, 29
     if talking or mood == "surprised":
         o = 9 if mood == "surprised" and not talking else 3 + 7 * abs(math.sin(t * 9) * math.sin(t * 5.3 + 1))
@@ -208,29 +255,44 @@ def _hair_front(c, p, who):
               (base, base, lit), [(-90, 0)], [(8, -60)])
         d.circle(c, -26, 26, 6)
         fill(c, "#ffd672")
+    elif who == "teen":                                  # short back and sides with a quiff
+        solid(c, [(-52, 0), (-58, -48), (-26, -70), (14, -72), (44, -96), (66, -72), (52, -42), (10, -44), (-26, -34),
+                  (-34, 0)], (base, base, lit), [(-90, 0)], [(20, -60)])
+    elif who == "host":                                  # combed flat, with a side parting
+        solid(c, [(-52, 10), (-60, -44), (-28, -72), (24, -74), (58, -50), (48, -32), (8, -50), (-22, -38), (-34, 10)],
+              (base, base, lit), [(-90, 0)], [(26, -60)])
+        c.move_to(-34, -52)
+        c.curve_to(-14, -64, 10, -66, 32, -60)
+        d.stroke(c, rgb(lit), 4)
+    elif who == "scientist":                             # thin on top, bushy at the sides
+        solid(c, [(-48, 22), (-72, 4), (-68, -46), (-30, -66), (16, -66), (30, -54), (-8, -48), (-26, -26), (-28, 18)],
+              (base, base, lit), [(-90, 0)], [(-14, -60)])
     else:
         solid(c, [(-52, 4), (-64, -44), (-40, -70), (-30, -92), (-2, -72), (24, -94), (34, -68), (62, -52), (36, -36),
                   (14, -46), (-6, -32), (-28, -22), (-30, 6)], (base, base, lit), [(-90, 0)], [(10, -60)])
 
 
 def character(c, x, y, s, who, t, do="stand", mood="happy", holds=None, left=False, talking=False,
-              wear=None):
+              wear=None, tired=0):
     """
     Draws one person with the feet at (x, y), facing right.
 
     Parameters:
     s (float): Scale; the man is HEIGHT pixels tall at 1.
-    who (str): man, woman, child or elder.
+    who (str): One of PEOPLE.
     do (str): stand, walk, talk, sit, point or wave.
     holds (str | None): An icon carried in the hand.
     left (bool): Face left.
     talking (bool): Move the mouth (while the speech bubble is up).
     wear (str | None): Another colour for the clothes, so one figure can play several people.
+    tired (int): 0 to 3: heavy eyes, pale skin, messy hair, a hanging head.
     """
     p = PEOPLE[who]
     if wear:
         from .parts import TONES                   # parts builds on this module
         p = dict(p, coat=TONES[wear])
+    if tired:
+        p = dict(p, skin=tuple(d_mix(a, b, .15 * tired) for a, b in zip(p["skin"], PALE)))
     k, ph = s * p["size"], t * STEP
     c.save()
     c.translate(x, y)
@@ -251,7 +313,8 @@ def character(c, x, y, s, who, t, do="stand", mood="happy", holds=None, left=Fal
             c.rectangle(lx, -SEAT + 18, 13, SEAT - 18)
             fill(c, "#5f2f3a")
     near_up, near_fore, far_up, far_fore = _pose(do, t, holds)
-    shoulder = hip - 124 + breathe * .6
+    slump = 5 * tired
+    shoulder = hip - 124 + breathe * .6 + slump
     hand = _arm(c, (-4, shoulder), far_up, far_fore, p, False) if not holds else None
     if do == "walk":
         for a, near in ((ph + math.pi, False), (ph, True)):
@@ -268,7 +331,7 @@ def character(c, x, y, s, who, t, do="stand", mood="happy", holds=None, left=Fal
     c.rotate(.05 if do == "walk" else (.03 * math.sin(t * 2.4) if do == "talk" else 0))
     hem = 72 if who == "woman" and do != "sit" else 26
     wide = 74 if who == "woman" else 66
-    b = breathe * .6
+    b = breathe * .6 + slump
     coat = [(-44, -160 + b), (34, -162 + b), (56, -90), (wide, hem), (0, hem + 12), (-wide - 4, hem), (-62, -90)]
     solid(c, coat, p["coat"], [(-20, -150), (-34, -50), (-32, 90)], [(30, -150), (46, -50), (50, 90)])
     if who == "elder":
@@ -283,6 +346,27 @@ def character(c, x, y, s, who, t, do="stand", mood="happy", holds=None, left=Fal
         fill(c, p["coat"][1])
         for sx in (4, 20):
             limb(c, [(sx, -146), (sx + 2, -116)], 5, "#ffffff")
+    elif who == "teen":                                  # a school jacket: white shirt, stripe at the hem
+        blob(c, [(-2, -164), (34, -164), (38, -134), (24, -112), (6, -134)])
+        fill(c, "#ffffff")
+        c.save()
+        blob(c, coat)
+        c.clip()
+        for y in (0, 14):
+            c.rectangle(-90, y, 190, 7)
+            fill(c, "#fff0d8")
+        c.restore()
+    elif who in ("host", "scientist"):                   # shirt, tie and lapels
+        blob(c, [(-8, -166), (38, -166), (44, -120), (28, -78), (4, -120)])
+        fill(c, "#ffffff" if who == "host" else "#8fc0ee")
+        blob(c, [(14, -156), (30, -156), (34, -104), (26, -84), (16, -104)])
+        fill(c, "#e23d52" if who == "host" else "#3a3560")
+        limb(c, [(0, -152), (22, -72)], 7, p["coat"][1])
+        if who == "scientist":
+            d.rrect(c, -20, -66, 34, 40, 6)
+            fill(c, p["coat"][1])
+            limb(c, [(-8, -76), (-8, -54)], 5, "#ff5a5f")
+            limb(c, [(2, -76), (2, -54)], 5, "#3f8bff")
     else:
         c.save()
         blob(c, coat)
@@ -304,11 +388,13 @@ def character(c, x, y, s, who, t, do="stand", mood="happy", holds=None, left=Fal
     c.scale(p["head"], p["head"])
     if p["head"] > 1:
         c.translate(0, -8)
-    c.rotate({"sad": .10, "think": -.07}.get(mood, 0) + (.03 * math.sin(t * 5) if talking else 0))
+    c.rotate({"sad": .10, "think": -.07}.get(mood, 0) + .055 * tired + (.03 * math.sin(t * 5) if talking else 0))
     _hair_back(c, p, who)
     solid(c, [(-46, -36), (6, -58), (50, -34), (52, 20), (20, 50), (-30, 44), (-52, 10)], p["skin"],
           [(-26, -60), (-22, 60)], [(40, -60), (44, 0), (30, 60)])
-    _face(c, p, who, mood, t, talking)
+    _face(c, p, who, mood, t, talking, tired)
+    if tired and who != "elder":                         # a hat hides it
+        _messy(c, p, tired)
     _hair_front(c, p, who)
     c.restore()
 

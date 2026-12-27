@@ -3,7 +3,7 @@ from ..errors import PackError
 
 BGS = ("sky", "plain", "city", "night")
 STYLES = ("classic", "bold")
-WHO = ("man", "woman", "child", "elder")
+WHO = ("man", "woman", "child", "elder", "teen", "host", "scientist")
 ACTIONS = ("stand", "walk", "talk", "sit", "point", "wave")
 PLACES = ("home", "street", "shop", "office", "countryside", "ocean", "seabed", "space")
 TIMES = ("day", "sunset", "night")
@@ -15,7 +15,7 @@ ICON_NAMES = (
     "clock", "piggy", "gold", "shield", "lock", "question", "idea", "globe", "factory", "briefcase", "school",
     "heart", "warning", "check", "cross", "cart", "gift", "plane", "document", "calendar", "percent", "fire",
     "tree", "star", "candle", "lamp", "ship", "letter", "radio", "tv", "bell", "bed", "laptop", "robot", "hammer",
-    "moon", "tap", "train", "sun", "telegraph", "hook", "drive",
+    "moon", "tap", "train", "sun", "telegraph", "hook", "drive", "microphone", "clipboard",
 )
 
 # type -> (required keys, optional keys, keys every item may have, item count range or None)
@@ -111,7 +111,7 @@ def _story(spec, where):
         raise PackError(f"{where}: a story scene has room for at most 3 people, not {len(cast)}.")
     for i, m in enumerate(cast, 1):
         at = f"{where} person {i}"
-        extra = set(m) - {"who", "do", "mood", "holds", "say", "at", "face", "wear"}
+        extra = set(m) - {"who", "do", "mood", "holds", "say", "at", "face", "wear", "tired"}
         if extra:
             raise PackError(f"{at} doesn't use {', '.join(sorted(extra))}.")
         if "who" not in m:
@@ -121,6 +121,8 @@ def _story(spec, where):
         _one_of(m.get("mood", "happy"), MOODS, "mood", at)
         _one_of(m.get("face", "left"), ("left", "right"), "face", at)
         _one_of(m.get("wear", "blue"), COLOR_NAMES, "wear", at)
+        if "tired" in m and (type(m["tired"]) is not int or not 0 <= m["tired"] <= 3):
+            raise PackError(f"{at}: \"tired\" must be 0, 1, 2 or 3 (3 is worst).")
         if "holds" in m:
             _icon(m["holds"], at)
         if "say" in m and (not isinstance(m["say"], str) or not m["say"].strip()):

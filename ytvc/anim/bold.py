@@ -697,7 +697,7 @@ def people(c, t, dur, spec, reveals):
             do = "walk" if t < arrive else "stand"
         speaking = at is not None and at <= t < at + .4 + .06 * len(m["say"])
         cast.character(c, x, GROUND, SCALE, m["who"], t + i * .9, do, m.get("mood", "happy"), m.get("holds"), left, speaking,
-                       m.get("wear"))
+                       m.get("wear"), m.get("tired", 0))
         if at is not None and t >= at:
             bubbles.append((m, x, d.pop(d.win(t, at, .4))))
     if spec["place"] == "shop":

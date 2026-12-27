@@ -169,3 +169,31 @@ def test_an_aurora_needs_a_place_with_a_sky():
 @pytest.mark.parametrize("name", ["train", "sun", "telegraph", "hook", "drive"])
 def test_the_new_icons_can_be_used(name):
     spec.validate({"type": "icons", "items": [{"icon": name}]}, "Scene 1")
+
+
+@pytest.mark.parametrize("who", spec.WHO)
+def test_each_tired_level_looks_different(who):
+    def scene(**extra):
+        return image(bold({"type": "story", "place": "home", "cast": [dict({"who": who}, **extra)]})).tobytes()
+    assert scene() == scene(tired=0)
+    assert len({scene(tired=n) for n in range(4)}) == 4
+
+
+@pytest.mark.parametrize("level", [-1, 4, 1.5, "very", True, None])
+def test_an_unknown_tired_level_is_refused(level):
+    with pytest.raises(PackError, match='"tired" must be 0, 1, 2 or 3'):
+        spec.validate({"type": "story", "place": "home", "cast": [{"who": "man", "tired": level}]}, "Scene 1", "bold")
+
+
+def test_everybody_in_the_cast_list_can_be_drawn_and_told_apart():
+    from ytvc.anim import cast
+    assert set(spec.WHO) == set(cast.PEOPLE) and {"teen", "host", "scientist"} <= set(spec.WHO)
+    looks = {image(bold({"type": "story", "place": "street", "cast": [{"who": w, "wear": "blue"}]})).tobytes() for w in spec.WHO}
+    assert len(looks) == len(spec.WHO)
+
+
+@pytest.mark.parametrize("name", ["microphone", "clipboard"])
+def test_the_radio_and_science_props_can_be_used(name):
+    s = {"type": "icons", "items": [{"icon": name}]}
+    spec.validate(s, "Scene 1")
+    assert image(s).tobytes() != image({"type": "icons", "items": [{"icon": "phone"}]}).tobytes()
