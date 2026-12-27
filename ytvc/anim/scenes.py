@@ -5,6 +5,7 @@ import random
 
 from . import draw as d
 from .icons import icon
+from .maps import draw_map
 
 DEFAULT_BG = {"title": "sky", "person": "sky", "place": "city"}
 
@@ -339,4 +340,4 @@ def place(c, t, dur, spec, reveals):
 
 
 SCENES = {"title": title, "icons": icons, "flow": flow, "compare": compare, "bars": bars, "counter": counter,
-          "person": person, "pie": pie, "timeline": timeline, "place": place}
+          "person": person, "pie": pie, "timeline": timeline, "place": place, "map": draw_map}
