@@ -13,6 +13,7 @@ from ..pack import PACK, scene_files
 from ..timeline import _matches, frames, layout
 from . import spec as spec_mod
 from . import draw as d
+from . import maps
 from .draw import FPS, H, W
 from .scenes import SCENES, bg_kind
 
@@ -53,6 +54,8 @@ def reveals(spec, start, end, words, chapter_start, where):
     Returns:
     list[float]: One time per part (see spec.parts).
     """
+    if spec["type"] == "map":
+        maps.check(spec, where)               # also fetches the map data before the workers need it
     parts = spec_mod.parts(spec)
     dur = (end - start) / FPS
     times = []
