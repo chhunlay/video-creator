@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.24.0 - 2026-12-27
+
+### Added
+- Five places from long ago: `savanna`, `cave` (a fire burns in it; `"lights": false` puts it out, `"hands": true` shows painted
+  hands), `tundra` (the Ice Age), `village` (the first farmers) and `shore` (an empty beach).
+- `"wear": "furs"` for everybody, from the side and the front; people in furs sit on a rock.
+- Two people: `neanderthal` and `neanderthalwoman`.
+- `"holds": "child"` or `"puppy"`: somebody small on the arm.
+- 22 moving things for `idea` and `split`: campfire, handprint, mammoth, sloth, puppy, wolf, antelope, lion, footprints, needle,
+  spear, raft, bone, bigbone, dna, mothers, mudhouse, furcoat, bowl, wheel, piano, midnight.
+
+### Fixed
+- A number of five digits in `pops` no longer touches the picture beside it.
+
 ## 0.23.0 - 2026-12-27
 
 ### Added
