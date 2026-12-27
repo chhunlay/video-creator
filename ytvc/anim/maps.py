@@ -581,7 +581,7 @@ def draw_map(c, t, dur, spec, reveals):
     """Scene type "map"; same arguments as the scenes in scenes.py."""
     key = json.dumps({k: spec.get(k) for k in ("title", "items", "focus")}, sort_keys=True)
     p = _plan(key)
-    look = NIGHT if spec.get("bg") == "night" else LIGHT
+    look = NIGHT if spec.get("bg", "night" if spec.get("_style") == "bold" else "plain") == "night" else LIGHT
     cols = [d.COLORS.get(it.get("color"), d.ACCENTS[i % len(d.ACCENTS)]) for i, it in enumerate(spec["items"])]
     c.save()
     k = WIDE + (1 - WIDE) * d.smooth(d.win(t, 0, 1.8))
