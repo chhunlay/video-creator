@@ -705,11 +705,92 @@ def tap(c):
     fill(c, (0.40, 0.70, 0.96))
 
 
+def train(c):
+    for x in (-46, 46):
+        circle(c, x, 62, 20)
+        fill(c, NAVY)
+    rrect(c, -78, -84, 156, 140, 34)
+    fill(c, RED)
+    rrect(c, -60, -62, 120, 58, 14)
+    fill(c, (0.75, 0.90, 1.0))
+    c.rectangle(-5, -62, 10, 58)
+    fill(c, RED)
+    c.rectangle(-78, 12, 156, 14)
+    fill(c, CREAM)
+    for x in (-50, 50):
+        circle(c, x, 38, 10)
+        fill(c, YELLOW)
+    c.rectangle(-92, 80, 184, 10)
+    fill(c, GREY)
+
+
+def sun(c):
+    for i in range(12):
+        a = i * math.pi / 6
+        poly(c, [(92 * math.cos(a), 92 * math.sin(a)), (60 * math.cos(a - 0.2), 60 * math.sin(a - 0.2)),
+                 (60 * math.cos(a + 0.2), 60 * math.sin(a + 0.2))])
+        fill(c, ORANGE)
+    circle(c, 0, 0, 56)
+    fill(c, YELLOW)
+    for x, y, r in ((-18, -14, 8), (16, 8, 11), (-6, 26, 5)):
+        circle(c, x, y, r)
+        fill(c, ORANGE)
+
+
+def telegraph(c):
+    """A telegraph key: a brass lever with a knob on a wooden base."""
+    rrect(c, -92, 34, 184, 34, 10)
+    fill(c, BROWN)
+    for x in (-58, -2):
+        c.rectangle(x - 9, -10, 18, 46)
+        fill(c, shade(GOLD, 0.78))
+    poly(c, [(-82, -22), (70, -8), (70, 8), (-82, -6)])
+    fill(c, GOLD)
+    c.rectangle(50, 8, 14, 18)
+    fill(c, shade(GOLD, 0.78))
+    rrect(c, 34, -46, 48, 40, 14)
+    fill(c, NAVY)
+
+
+def hook(c):
+    """A grapnel on a rope."""
+    c.move_to(0, -96)
+    c.line_to(0, -52)
+    stroke(c, BROWN, 12)
+    circle(c, 0, -44, 15)
+    stroke(c, GREY, 10)
+    c.move_to(0, -28)
+    c.line_to(0, 66)
+    stroke(c, GREY, 16)
+    for way in (-1, 1):
+        c.move_to(0, 66)
+        c.curve_to(way * 40, 74, way * 72, 44, way * 70, 4)
+        stroke(c, GREY, 16)
+        poly(c, [(way * 70, -26), (way * 50, 12), (way * 90, 12)])
+        fill(c, GREY)
+
+
+def drive(c):
+    """A portable hard drive with its cable."""
+    c.move_to(0, -56)
+    c.curve_to(0, -100, 60, -72, 72, -96)
+    stroke(c, GREY, 9)
+    rrect(c, -58, -56, 116, 144, 16)
+    fill(c, NAVY)
+    rrect(c, -42, -38, 84, 74, 8)
+    fill(c, BLUE)
+    for y in (-22, -4, 14):
+        c.rectangle(-28, y, 56, 8)
+        fill(c, WHITE)
+    circle(c, 34, 64, 8)
+    fill(c, GREEN)
+
+
 ICONS = {f.__name__: f for f in (
     coin, cash, bank, house, car, shop, card, phone, person, people, chart_up, chart_down, clock, piggy, gold,
     shield, lock, question, idea, globe, factory, briefcase, school, heart, warning, check, cross, cart, gift,
     plane, document, calendar, percent, fire, tree, star, candle, lamp, ship,
-    letter, radio, tv, bell, bed, laptop, robot, hammer, moon, tap)}
+    letter, radio, tv, bell, bed, laptop, robot, hammer, moon, tap, train, sun, telegraph, hook, drive)}
 
 
 def icon(c, name, x, y, size, k=1.0, rot=0.0):
