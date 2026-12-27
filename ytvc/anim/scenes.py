@@ -3,7 +3,7 @@ reveals[i] is when part i (see spec.parts) appears, timed to the voice."""
 import math
 import random
 
-from . import bold, cast, parts
+from . import bold, cast, parts, shots
 from . import draw as d
 from .icons import icon
 from .maps import draw_map
@@ -441,4 +441,4 @@ def story(c, t, dur, spec, reveals):
 
 SCENES = {"title": title, "icons": icons, "flow": flow, "compare": compare, "bars": bars, "counter": counter,
           "person": person, "pie": pie, "timeline": timeline, "place": place, "map": draw_map,
-          "story": story}
+          "story": story, **shots.SHOTS}

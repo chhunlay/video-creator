@@ -50,7 +50,7 @@ Tested by rebuilding *The Wrong Turn That Started WWI*: all 83 cuts within 0.3 s
 ```bash
 brew install ffmpeg whisper-cpp
 python3 -m venv .venv && .venv/bin/pip install -e '.[dev,voice,anim,ai]'
-.venv/bin/pytest            # 398 tests
+.venv/bin/pytest            # 442 tests
 ```
 
 The Inter font downloads into `fonts/` on the first build, the Kokoro voice model (~340 MB) into
@@ -235,6 +235,28 @@ hills, light and shadow. Without it a story keeps the classic look. It also adds
   and word): left, right or center. `at` must be spelled as in `Pack Media/Transcript`.
 - Icons, charts, cards and titles get light and depth. On maps, countries rise off the land and lights run along the
   routes; `bg` picks the time: `sky` day, `plain` sunset (default), `night` night.
+
+### Shots
+
+Bold style only. Change the kind of shot almost every time: a place, then a face, then only the eyes, then one idea.
+
+```json
+{"type": "face", "who": "man", "mood": "worried", "tired": 2, "shot": "eyes"}
+{"type": "idea", "thing": "hourglass", "label": "The sand keeps falling", "tone": "blue"}
+{"type": "split", "items": [{"thing": "coffee", "label": "Coffee"}, {"who": "man", "mood": "angry", "label": "Anger", "at": "angry"}]}
+{"type": "alone", "who": "man", "tired": 3, "eyes": true}
+```
+
+| type | needs | also takes |
+|---|---|---|
+| `face` | `who` (looks at the viewer) | `shot`: bust (default), eyes, bed (from above), burst (shock); `mood`, `tired`, `look` and `side` (left or right), `wear`, `tone`, `clock` ("3:47", in bed), `title` |
+| `idea` | `thing`: one glowing thing on a dark ground | `label`, `tone`, `title` |
+| `split` | `items` (2-3): a `thing` or a `who` (with `mood`, `tired`, `wear`), `label`, `tone`, `at` | `title` |
+| `alone` | `who`: somebody small in a circle of light | `eyes` (`true`: eyes in the dark), `mood`, `tired`, `do`, `holds`, `wear`, `title` |
+
+- `mood` in `face` and `split` can also be calm, worried or asleep. `tone` is the colour of the ground (as item colours).
+- `thing`: any icon, or brain, alarm, cells, hourglass, coffee, drink, keys, coat, dolphin, bird, penguin, virus, photos, maze, wash, trophy, ball.
+- With a number or word in `pops`, `face` and `idea` move aside to make room for it (only `eyes` always fill the frame).
 
 ### Maps
 

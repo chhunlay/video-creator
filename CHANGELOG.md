@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.22.0 - 2026-12-27
+
+### Added
+- Four camera shots for the bold style: `face` (a person looks at the viewer: head and shoulders, only the eyes, in bed from
+  above, or a burst of shock), `idea` (one glowing thing on a dark ground), `split` (two or three slanted panels) and `alone`
+  (somebody small in a circle of light, with or without eyes in the dark).
+- All seven people have a face from the front, with eight moods, blinking, and `tired` 0 to 3.
+- 17 moving things for `idea` and `split`: brain, alarm, cells, hourglass, coffee, drink, keys, coat, dolphin, bird, penguin,
+  virus, photos, maze, wash, trophy, ball. Every icon works too.
+- `face` and `idea` move aside for a number or word in `pops`.
+
 ## 0.21.0 - 2026-12-27
 
 ### Changed

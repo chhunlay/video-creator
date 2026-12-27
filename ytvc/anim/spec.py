@@ -1,4 +1,6 @@
 """What a scene's "anim" entry in story.json may contain. Kept free of cairo so story.json loads without it."""
+import re
+
 from ..errors import PackError
 
 BGS = ("sky", "plain", "city", "night")
@@ -13,6 +15,11 @@ POPS = {"day": ("text",), "number": ("value",), "word": ("text",), "name": ("tex
 POP_KEYS = {"day": {"text", "sub"}, "number": {"value", "prefix", "suffix", "sub", "side"}, "word": {"text", "sub", "side"},
             "name": {"text", "sub"}}
 MOODS = ("happy", "sad", "think", "surprised", "angry")
+FACE_MOODS = MOODS + ("calm", "worried", "asleep")               # from the front there is room for more
+FACE_SHOTS = ("bust", "eyes", "bed", "burst")
+THINGS = ("brain", "alarm", "cells", "hourglass", "coffee", "drink", "keys", "coat", "dolphin", "bird", "penguin", "virus", "photos",
+          "maze", "wash", "trophy", "ball")                      # what an "idea" or "split" can show besides the icons
+BOLD_ONLY = ("story", "face", "idea", "split", "alone")
 COLOR_NAMES = ("blue", "red", "green", "yellow", "purple", "orange", "navy", "grey")
 ICON_NAMES = (
     "coin", "cash", "bank", "house", "car", "shop", "card", "phone", "person", "people", "chart_up", "chart_down",
@@ -37,6 +44,10 @@ TYPES = {
     "map": (("items",), ("title", "bg", "focus"),
             ("country", "place", "route", "lat", "lon", "label", "color", "icon", "at"), (1, 8)),
     "story": (("place",), ("time", "cast", "title", "view"), None, None),
+    "face": (("who",), ("mood", "tired", "shot", "look", "side", "wear", "tone", "clock", "title"), None, None),
+    "idea": (("thing",), ("label", "tone", "title"), None, None),
+    "split": (("items",), ("title",), ("thing", "who", "mood", "tired", "wear", "tone", "label", "at"), (2, 3)),
+    "alone": (("who",), ("mood", "tired", "do", "holds", "wear", "eyes", "title"), None, None),
 }
 ITEM_NEEDS = {"icons": ("icon",), "flow": ("icon",), "compare": ("label",), "bars": ("label", "value"),
               "pie": ("label", "value"), "timeline": ("label",)}
@@ -100,6 +111,45 @@ def _map_item(it, where):
 def _tired(m, where):
     if "tired" in m and (type(m["tired"]) is not int or not 0 <= m["tired"] <= 3):
         raise PackError(f"{where}: \"tired\" must be 0, 1, 2 or 3 (3 is worst).")
+
+
+def _person(m, where, moods):
+    _one_of(m["who"], WHO, "who", where)
+    _one_of(m.get("mood", "sad"), moods, "mood", where)
+    _one_of(m.get("wear", "blue"), COLOR_NAMES, "wear", where)
+    _tired(m, where)
+
+
+def _shot(spec, where):
+    """Checks a "face", "idea", "split" or "alone"."""
+    kind = spec["type"]
+    _one_of(spec.get("tone", "blue"), COLOR_NAMES, "tone", where)
+    if kind == "face":
+        _person(spec, where, FACE_MOODS)
+        _one_of(spec.get("shot", "bust"), FACE_SHOTS, "shot", where)
+        _one_of(spec.get("look", "ahead"), ("ahead", "left", "right"), "look", where)
+        _one_of(spec.get("side", "center"), ("left", "center", "right"), "side", where)
+        if not re.fullmatch(r"\d{1,2}:\d\d", str(spec.get("clock", "11:00"))):
+            raise PackError(f"{where}: \"clock\" must be a time like \"3:47\".")
+    elif kind == "alone":
+        _person(spec, where, MOODS)
+        _one_of(spec.get("do", "stand"), ACTIONS, "do", where)
+        if not isinstance(spec.get("eyes", False), bool):
+            raise PackError(f"{where}: \"eyes\" must be true or false.")
+        if "holds" in spec:
+            _icon(spec["holds"], where)
+    elif kind == "idea":
+        _one_of(spec["thing"], THINGS + ICON_NAMES, "thing", where)
+    else:
+        for i, it in enumerate(spec["items"] if isinstance(spec["items"], list) else [], 1):
+            at = f"{where} item {i}"
+            if not isinstance(it, dict) or ("thing" in it) == ("who" in it):
+                raise PackError(f"{at} needs a \"thing\" or a \"who\".")
+            _one_of(it.get("tone", "blue"), COLOR_NAMES, "tone", at)
+            if "who" in it:
+                _person(it, at, FACE_MOODS)
+            else:
+                _one_of(it["thing"], THINGS + ICON_NAMES, "thing", at)
 
 
 def _pops(items, where):
@@ -189,8 +239,8 @@ def validate(spec, where, style="classic"):
     extra = set(spec) - set(need) - set(opt) - {"type", "pops"}
     if extra:
         raise PackError(f"{where}: \"{kind}\" doesn't use {', '.join(sorted(extra))}.")
-    if style != "bold" and (kind == "story" or "who" in spec):
-        what = "a \"story\" animation" if kind == "story" else "\"who\""
+    if style != "bold" and (kind in BOLD_ONLY or "who" in spec):
+        what = f"a \"{kind}\" animation" if kind in BOLD_ONLY else "\"who\""
         raise PackError(f"{where}: {what} needs \"style\": \"bold\" at the top of story.json.")
     if "pops" in spec:
         if style != "bold":
@@ -200,6 +250,8 @@ def validate(spec, where, style="classic"):
             raise PackError(f"{where}: \"title\" and a \"day\" text go in the same place; use one of them.")
     if kind == "story":
         _story(spec, where)
+    elif kind in BOLD_ONLY:
+        _shot(spec, where)
     if "who" in spec:
         _one_of(spec["who"], WHO, "who", where)
     if spec.get("bg", "sky") not in BGS:
