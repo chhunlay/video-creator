@@ -297,7 +297,9 @@ def build_short(folder, k, library=DEFAULT_LIBRARY, log=print):
             pool.close()
         over.unlink(missing_ok=True)
 
-    voice = [xmeml.Clip(f"Chapter {sh.chapter}", files[sh.chapter], 0, total, frames(a))]
+    voice = [xmeml.Clip(f"Chapter {sh.chapter}", files[sh.chapter], 0, total, frames(a),
+                        level=audio.measure_voice(files)[sh.chapter])]
+    talk = [(max(s, A) - A, min(e, B) - A) for s, e in audio.speech(lay, transcripts) if s < B and e > A]
     music, used = [], []
     if sh.music:
         fill_artists(st, pack_dir, library, warnings)
@@ -307,8 +309,7 @@ def build_short(folder, k, library=DEFAULT_LIBRARY, log=print):
                 end = min(total, length)
                 clip = xmeml.Clip(m.track, path, 0, end, level=m.level)
                 clip.name = f"{m.track} - {m.artist}" if m.artist else m.track
-                fade = min(audio.FADE, end // 3)
-                clip.level_keys = sorted({(0, 0.0), (fade, m.level), (end - fade, m.level), (end, 0.0)})
+                clip.level_keys = audio.music_keys(m, talk, 0, end, 0, end)
                 music.append(clip)
                 used = [m]
                 break

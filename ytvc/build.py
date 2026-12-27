@@ -4,7 +4,7 @@ import shutil
 from collections import defaultdict
 from pathlib import Path
 
-from . import audio, gfx, media, outputs, story as story_mod, transcript, xmeml
+from . import audio, gfx, media, outputs, pacing, story as story_mod, transcript, xmeml
 from .errors import PackError
 from .pack import PACK, safe_name, voice_file
 from .timeline import layout as make_layout
@@ -134,8 +134,8 @@ def build(folder, library=DEFAULT_LIBRARY, log=print, placeholders=False):
     seq = f"{st.title} v{n}"
     log(f"Building {seq} ({lay.total / media.FPS / 60:.1f} min)")
 
-    scenes = []
-    for p in lay.scenes:
+    scenes, stills = [], set()
+    for i, p in enumerate(lay.scenes, 1):
         try:
             f = scene_file(pack_dir, p.item.scene)
         except PackError:
@@ -147,6 +147,7 @@ def build(folder, library=DEFAULT_LIBRARY, log=print, placeholders=False):
         info = media.probe(f)
         clip = xmeml.Clip(f"Scene {p.item.scene:03d}", f, p.start, p.end)
         if info["frames"] is None:
+            stills.add(i)
             clip.motion = audio.motion(p.motion, info["width"], info["height"])
         else:
             clip.motion = audio.motion("still", info["width"], info["height"], cover=1.0)
@@ -154,6 +155,7 @@ def build(folder, library=DEFAULT_LIBRARY, log=print, placeholders=False):
                 warnings.append(f"Scene {p.item.scene} video is {info['frames'] / 30:.1f} s but its slot is "
                                 f"{(p.end - p.start) / 30:.1f} s: a gap will show (add a picture after it).")
         scenes.append(clip)
+    warnings += pacing.check(lay, stills)
 
     gfx_dir = folder / f"GFX v{n}"
     by_type = defaultdict(list)
@@ -169,8 +171,11 @@ def build(folder, library=DEFAULT_LIBRARY, log=print, placeholders=False):
             by_type[group].append(xmeml.Clip(out.stem, out, p.start, p.end))
         log(f"Rendered {len(lay.labels)} graphics into {gfx_dir.name}")
 
-    voice = [xmeml.Clip(f"Chapter {c}", files[c], lay.chapter_start[c], lay.chapter_end[c]) for c in sorted(files)]
-    music = audio.music_clips(st, lay, lambda name: find_asset(pack_dir, library, "Music", name))
+    gains = audio.measure_voice(files)
+    voice = [xmeml.Clip(f"Chapter {c}", files[c], lay.chapter_start[c], lay.chapter_end[c], level=gains[c])
+             for c in sorted(files)]
+    music = audio.music_clips(st, lay, lambda name: find_asset(pack_dir, library, "Music", name),
+                              audio.speech(lay, transcripts))
     sfx = audio.sfx_clips(lay, lambda name: find_asset(pack_dir, library, "SFX", name))
 
     video_tracks = [scenes] + [lane for g in ("date", "name", "special", "end") for lane in audio.lanes(by_type[g])]

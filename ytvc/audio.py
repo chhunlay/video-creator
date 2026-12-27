@@ -1,4 +1,8 @@
 """Music beds per chapter, sound effects on key words, and motion for the scene pictures."""
+import math
+from concurrent.futures import ThreadPoolExecutor
+
+from . import media
 from .xmeml import Clip
 
 FADE = 45            # 1.5 s music fade in/out
@@ -6,6 +10,10 @@ SFX_TAIL = 9         # fade a trimmed sound over its last 0.3 s
 COVER = 1.10         # pictures overscan so pans never show an edge
 ZOOM = 1.08
 PAN = 0.025
+VOICE_LUFS, VOICE_PEAK = -16.0, -1.0     # voice target, and the true peak it may never pass
+MAX_GAIN_DB = 11.9                       # Premiere's level parameter stops at 3.98 (+12 dB)
+MIN_PAUSE = 18                           # 0.6 s: shorter pauses don't move the music
+RISE, FALL = 15, 9                       # frames the music takes to come up after, and go down before, the voice
 
 
 def lanes(clips):
@@ -21,9 +29,105 @@ def lanes(clips):
     return out
 
 
-def music_clips(story, layout, find):
+def voice_gains(measured):
     """
-    One faded music bed per story.json music entry, covering its chapters; repeats the track if it is short.
+    Gain per chapter that brings every voiceover to the same loudness.
+
+    The shared target is VOICE_LUFS, or the loudest level every chapter can reach without clipping.
+
+    Parameters:
+    measured (dict[int, tuple[float, float] | None]): media.loudness() per chapter.
+
+    Returns:
+    dict[int, float]: Linear gain per chapter (1.0 for a silent one).
+    """
+    heard = {n: m for n, m in measured.items() if m}
+    target = min([VOICE_LUFS] + [lufs + min(MAX_GAIN_DB, VOICE_PEAK - peak) for lufs, peak in heard.values()])
+    return {n: 10 ** ((target - heard[n][0]) / 20) if n in heard else 1.0 for n in measured}
+
+
+def measure_voice(files):
+    """voice_gains() for the chapter files ({number: path}), measured side by side."""
+    with ThreadPoolExecutor(4) as pool:
+        return voice_gains(dict(zip(files, pool.map(media.loudness, files.values()))))
+
+
+def speech(layout, transcripts):
+    """
+    Where the voice is talking on the timeline, with pauses under MIN_PAUSE counted as talking.
+
+    Parameters:
+    layout (Layout): Placed timeline.
+    transcripts (dict[int, tuple[list, list]]): Words and silences (seconds) per chapter.
+
+    Returns:
+    list[tuple[int, int]]: Start and end frames, in order.
+    """
+    talk = []
+    for n in sorted(layout.chapter_start):
+        start, end = layout.chapter_start[n], layout.chapter_end[n]
+        t = start
+        for a, b in sorted(transcripts[n][1]) + [(None, None)]:
+            stop = end if a is None else min(end, start + round(a * media.FPS))
+            if stop > t:
+                if talk and t - talk[-1][1] < MIN_PAUSE:
+                    talk[-1] = (talk[-1][0], stop)
+                else:
+                    talk.append((t, stop))
+            if b is not None:
+                t = max(t, start + round(b * media.FPS))
+    return talk
+
+
+def _duck_points(talk, top):
+    """(frame, gain) corners: 1.0 while the voice talks, up to `top` between; a short pause only gets part way."""
+    if not talk:
+        return [(0, 1.0)]
+    points = [(talk[0][0] - FALL, top), (talk[0][0], 1.0)]
+    for (_, end), (start, _) in zip(talk, talk[1:]):
+        part = min(1.0, (start - end) / (RISE + FALL))
+        peak = 1 + (top - 1) * part
+        points += [(end, 1.0), (end + round(RISE * part), peak), (start - round(FALL * part), peak), (start, 1.0)]
+    return points + [(talk[-1][1], 1.0), (talk[-1][1] + RISE, top)]
+
+
+def _at(points, t):
+    """Value at frame t on straight lines between points, flat outside them."""
+    if t <= points[0][0]:
+        return points[0][1]
+    for (t0, v0), (t1, v1) in zip(points, points[1:]):
+        if t0 <= t <= t1:
+            return v1 if t1 == t0 else v0 + (v1 - v0) * (t - t0) / (t1 - t0)
+    return points[-1][1]
+
+
+def music_keys(m, talk, start, end, piece_start, piece_end):
+    """
+    Level keyframes for one piece of a music bed: `level` under the voice, `lift` dB louder in the pauses,
+    faded at the two ends of the whole bed.
+
+    Parameters:
+    m (Music): The story.json music entry.
+    talk (list[tuple[int, int]]): Frames where the voice talks, from speech().
+    start (int): First frame of the bed.
+    end (int): Last frame of the bed.
+    piece_start (int): First frame of this piece (a short track repeats as several pieces).
+    piece_end (int): Last frame of this piece.
+
+    Returns:
+    list[tuple[int, float]]: (frames from the piece's start, level).
+    """
+    duck = _duck_points(talk, 10 ** (m.lift / 20))
+    fade = min(FADE, (end - start) // 2)
+    corners = {piece_start, piece_end, start + fade, end - fade} | {t for t, _ in duck}
+    return [(t - piece_start, m.level * _at(duck, t) * _at([(start, 0.0), (start + fade, 1.0), (end - fade, 1.0),
+                                                            (end, 0.0)], t))
+            for t in sorted(corners) if piece_start <= t <= piece_end]
+
+
+def music_clips(story, layout, find, talk=()):
+    """
+    One music bed per story.json music entry, covering its chapters; repeats the track if it is short.
 
     The entry that covers the last chapter also covers the end hold. Entries alternate between two lanes.
 
@@ -31,6 +135,7 @@ def music_clips(story, layout, find):
     story (Story): Parsed story.json.
     layout (Layout): Placed timeline.
     find (callable): track name -> (Path, frames).
+    talk (list[tuple[int, int]]): Frames where the voice talks, from speech(); empty keeps the music level.
 
     Returns:
     list[list[Clip]]: Two music lanes.
@@ -41,21 +146,12 @@ def music_clips(story, layout, find):
         s = layout.chapter_start[min(m.chapters)]
         e = layout.total if last_chapter in m.chapters else layout.chapter_end[max(m.chapters)]
         path, length = find(m.track)
-        t, pieces = s, []
+        t = s
         while t < e:
             piece = Clip(f"{m.track} - {m.artist}", path, t, min(e, t + length), level=m.level)
-            pieces.append(piece)
+            piece.level_keys = music_keys(m, talk, s, e, piece.start, piece.end)
+            lanes_[k % 2].append(piece)
             t = piece.end
-        for p in pieces:
-            p.level_keys = [(0, m.level), (p.end - p.start, m.level)]
-        first, last = pieces[0], pieces[-1]
-        first.level_keys[0] = (0, 0.0)
-        first.level_keys.insert(1, (min(FADE, first.end - first.start), m.level))
-        last.level_keys[-1] = (last.end - last.start, 0.0)
-        last.level_keys.insert(-1, (max(0, last.end - last.start - FADE), m.level))
-        for p in pieces:
-            p.level_keys = sorted(set(p.level_keys))
-        lanes_[k % 2].extend(pieces)
     return lanes_
 
 

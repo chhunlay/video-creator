@@ -6,6 +6,7 @@ from pathlib import Path
 from .anim import spec as anim_spec
 from .errors import PackError
 
+MAX_LIFT = 12                    # dB
 LABEL_TYPES = ("date", "name", "stat", "list", "plate", "end")
 MOTIONS = ("zoom_in", "pan_right", "zoom_out", "pan_left", "still")
 
@@ -58,7 +59,8 @@ class Sfx:
 class Music:
     track: str
     chapters: list[int]
-    level: float = 0.08
+    level: float = 0.08         # under the voice
+    lift: float = 6.0           # dB louder in pauses, 0 = always at `level`
     artist: str | None = None   # None: taken from the library catalog or the file's tags
 
 
@@ -183,6 +185,9 @@ def load(path):
         for it in lb.items:
             if not isinstance(it, dict) or "text" not in it:
                 raise PackError(f"List \"{lb.text}\": every item needs \"text\" (and \"date\", \"at\" or \"delay\").")
+    for m in st.music:
+        if isinstance(m.lift, bool) or not isinstance(m.lift, (int, float)) or not 0 <= m.lift <= MAX_LIFT:
+            raise PackError(f"Music \"{m.track}\": \"lift\" must be 0-{MAX_LIFT} (dB louder in pauses, 0 = off).")
     for sc in st.scenes:
         if sc.motion and sc.motion not in MOTIONS:
             raise PackError(f"Scene {sc.scene}: unknown motion \"{sc.motion}\" (use {', '.join(MOTIONS)}).")
