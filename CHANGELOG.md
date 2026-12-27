@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.21.0 - 2026-12-27
+
+### Changed
+- `pops` are calmer: a day is a small ribbon at the top, words and names are plain tags, and nothing bounces or moves
+  once it is in.
+
+### Removed
+- `tired` and the corner position of the day for `pops` (people keep `tired`).
+
 ## 0.20.0 - 2026-12-27
 
 ### Added

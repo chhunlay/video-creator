@@ -10,7 +10,7 @@ PLACES = ("home", "street", "shop", "office", "countryside", "ocean", "seabed", 
 TIMES = ("day", "sunset", "night")
 AURORA_PLACES = ("home", "street", "countryside", "ocean", "bedroom", "ice")      # where "time": "aurora" can be seen
 POPS = {"day": ("text",), "number": ("value",), "word": ("text",), "name": ("text",)}      # kind -> what it needs
-POP_KEYS = {"day": {"text", "sub", "side"}, "number": {"value", "prefix", "suffix", "sub", "side"}, "word": {"text", "sub", "side"},
+POP_KEYS = {"day": {"text", "sub"}, "number": {"value", "prefix", "suffix", "sub", "side"}, "word": {"text", "sub", "side"},
             "name": {"text", "sub"}}
 MOODS = ("happy", "sad", "think", "surprised", "angry")
 COLOR_NAMES = ("blue", "red", "green", "yellow", "purple", "orange", "navy", "grey")
@@ -111,7 +111,7 @@ def _pops(items, where):
     for i, p in enumerate(items, 1):
         at = f"{where} text {i}"
         _one_of(p.get("kind"), tuple(POPS), "kind", at)
-        extra = set(p) - POP_KEYS[p["kind"]] - {"kind", "at", "tired"}
+        extra = set(p) - POP_KEYS[p["kind"]] - {"kind", "at"}
         if extra:
             raise PackError(f"{at}: a \"{p['kind']}\" doesn't use {', '.join(sorted(extra))}.")
         for k in POPS[p["kind"]]:
@@ -120,8 +120,7 @@ def _pops(items, where):
                 raise PackError(f"{at}: a \"{p['kind']}\" needs \"{k}\" ({'a number' if k == 'value' else 'some words'}).")
         if not all(isinstance(p.get(k, ""), str) for k in ("sub", "prefix", "suffix", "at")):
             raise PackError(f"{at}: sub, prefix, suffix and at must be words in quotes.")
-        _one_of(p.get("side", "right"), ("left", "right") + (("center",) if p["kind"] != "day" else ()), "side", at)
-        _tired(p, at)
+        _one_of(p.get("side", "right"), ("left", "right", "center"), "side", at)
 
 
 def _one_of(value, allowed, what, where):
@@ -197,6 +196,8 @@ def validate(spec, where, style="classic"):
         if style != "bold":
             raise PackError(f"{where}: \"pops\" needs \"style\": \"bold\" at the top of story.json.")
         _pops(spec["pops"], where)
+        if spec.get("title") and any(p["kind"] == "day" for p in spec["pops"]):
+            raise PackError(f"{where}: \"title\" and a \"day\" text go in the same place; use one of them.")
     if kind == "story":
         _story(spec, where)
     if "who" in spec:

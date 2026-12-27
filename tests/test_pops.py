@@ -1,6 +1,6 @@
 import pytest
 
-pytest.importorskip("cairo")
+cairo = pytest.importorskip("cairo")
 
 from PIL import ImageChops  # noqa: E402
 
@@ -31,7 +31,7 @@ def image_at(s, t, rev):
 def changed(items, t, **extra):
     """The box of the bright letters, without the soft shadow behind them; None when there is no text."""
     diff = ImageChops.difference(frame(items, t, **extra), frame([], t, **extra)).convert("L")
-    return diff.point(lambda v: 255 * (v > 90)).getbbox()
+    return diff.point(lambda v: 255 * (v > 70)).getbbox()
 
 
 def check(items, style="bold", **extra):
@@ -47,9 +47,8 @@ def test_text_comes_in_on_time_and_leaves_again(item):
 
 
 @pytest.mark.parametrize("item", [DAY, NUMBER, WORD, NAME])
-@pytest.mark.parametrize("tired", [0, 1, 2, 3])
-def test_text_stays_inside_the_frame_and_off_the_video_length(item, tired):
-    x0, y0, x1, y1 = changed([dict(item, tired=tired)], 2.4)
+def test_text_stays_inside_the_frame_and_off_the_video_length(item):
+    x0, y0, x1, y1 = changed([item], 2.4)
     assert x0 > 20 and y0 > 20 and x1 < W - 20 and y1 < H - 20
     assert not (x1 > W - 260 and y1 > H - 130)
 
@@ -59,20 +58,33 @@ def test_long_text_shrinks_to_fit():
     assert x0 > 20 and x1 < W - 20
 
 
-def test_the_name_card_and_the_day_counter_keep_to_their_corners():
+def test_the_name_card_keeps_to_the_bottom_left():
     assert changed([NAME], 2.4)[1] > H * .6 and changed([NAME], 2.4)[0] < W * .2
-    assert changed([DAY], 2.4)[3] < H * .4 and changed([DAY], 2.4)[0] < W * .2
+
+
+def test_the_day_is_a_small_ribbon_in_the_middle_of_the_top():
+    x0, _, x1, y1 = changed([DAY], 2.4)
+    assert abs((x0 + x1) / 2 - W / 2) < 12 and y1 < H * .25 and x1 - x0 < W * .4
+
+
+@pytest.mark.parametrize("item", [DAY, WORD, NAME])
+def test_text_stands_still_once_it_is_in(item):
+    def alone(t):
+        surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
+        pops.draw(cairo.Context(surf), t, [item], [1.0])
+        surf.flush()
+        return bytes(surf.get_data())
+    assert alone(1.8) == alone(2.3) == alone(2.8) != alone(1.1)
+
+
+def test_a_day_and_a_heading_cannot_share_the_top():
+    with pytest.raises(PackError, match="same place"):
+        check([DAY], title="The first night")
 
 
 def test_a_word_can_go_left_or_right():
     left, right = (changed([dict(WORD, side=s)], 2.4) for s in ("left", "right"))
     assert left[2] < right[0] + 40
-
-
-def test_the_day_counter_can_go_to_the_right_corner():
-    check([dict(DAY, side="right")])
-    x0, _, x1, y1 = changed([dict(DAY, side="right")], 2.4)
-    assert x0 > W * .6 and x1 < W - 20 and y1 < H * .4
 
 
 def test_a_new_text_replaces_the_one_before():
@@ -86,10 +98,6 @@ def test_a_number_counts_up():
     assert pops.number({"value": 10000}, 1) == "10,000"
     assert pops.number({"value": 4.2, "suffix": "x"}, 1) == "4.2x"
     assert pops.number({"value": 60}, 0) == "0"
-
-
-def test_tired_text_looks_different_at_every_level():
-    assert len({frame([dict(WORD, tired=n)], 2.3).tobytes() for n in range(4)}) == 4
 
 
 def test_text_appears_when_its_words_are_spoken():
@@ -113,9 +121,9 @@ def test_text_works_on_a_chart_without_moving_its_parts():
     ([{"kind": "shout", "text": "x"}], 'unknown kind "shout"'), ([{"kind": "word"}], 'needs "text"'),
     ([{"kind": "word", "text": "  "}], 'needs "text"'), ([{"kind": "number"}], 'needs "value"'),
     ([{"kind": "number", "value": "60"}], 'needs "value"'), ([{"kind": "number", "value": True}], 'needs "value"'),
-    ([dict(WORD, tired=4)], '"tired" must be'), ([dict(WORD, side="up")], 'unknown side "up"'),
+    ([dict(WORD, tired=2)], "doesn't use tired"), ([dict(WORD, side="up")], 'unknown side "up"'),
     ([dict(WORD, size=4)], "doesn't use size"), ([dict(NAME, side="left")], "doesn't use side"),
-    ([dict(DAY, side="center")], 'unknown side "center"'), (["x"], "must be a list"),
+    ([dict(DAY, side="left")], "doesn't use side"), (["x"], "must be a list"),
 ])
 def test_wrong_text_is_refused_with_a_clear_message(items, message):
     with pytest.raises(PackError, match=message):
