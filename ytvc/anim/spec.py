@@ -7,6 +7,7 @@ WHO = ("man", "woman", "child", "elder")
 ACTIONS = ("stand", "walk", "talk", "sit", "point", "wave")
 PLACES = ("home", "street", "shop", "office", "countryside", "ocean", "seabed", "space")
 TIMES = ("day", "sunset", "night")
+AURORA_PLACES = ("home", "street", "countryside", "ocean")      # where "time": "aurora" can be seen
 MOODS = ("happy", "sad", "think", "surprised", "angry")
 COLOR_NAMES = ("blue", "red", "green", "yellow", "purple", "orange", "navy", "grey")
 ICON_NAMES = (
@@ -14,7 +15,7 @@ ICON_NAMES = (
     "clock", "piggy", "gold", "shield", "lock", "question", "idea", "globe", "factory", "briefcase", "school",
     "heart", "warning", "check", "cross", "cart", "gift", "plane", "document", "calendar", "percent", "fire",
     "tree", "star", "candle", "lamp", "ship", "letter", "radio", "tv", "bell", "bed", "laptop", "robot", "hammer",
-    "moon", "tap",
+    "moon", "tap", "train", "sun", "telegraph", "hook", "drive",
 )
 
 # type -> (required keys, optional keys, keys every item may have, item count range or None)
@@ -99,7 +100,10 @@ def _one_of(value, allowed, what, where):
 
 def _story(spec, where):
     _one_of(spec["place"], PLACES, "place", where)
-    _one_of(spec.get("time", "sunset"), TIMES, "time", where)
+    if spec.get("time") != "aurora":
+        _one_of(spec.get("time", "sunset"), TIMES, "time", where)
+    elif spec["place"] not in AURORA_PLACES:
+        raise PackError(f"{where}: an aurora can only be seen from {', '.join(AURORA_PLACES)}.")
     cast = spec.get("cast", [])
     if not isinstance(cast, list) or not all(isinstance(m, dict) for m in cast):
         raise PackError(f"{where}: \"cast\" must be a list like [{{\"who\": \"man\", \"do\": \"walk\"}}].")
