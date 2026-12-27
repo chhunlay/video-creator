@@ -191,3 +191,26 @@ def test_portrait_frame_fills_the_tall_frame():
     from ytvc.anim import render
     data = render.draw_portrait_frame(({"type": "title", "text": "Hi"}, 3.0, [0.3], 1.0))
     assert len(data) == 1080 * 1920 * 4
+
+
+def test_a_crossed_out_icon_gets_a_red_bar():
+    s = {"type": "icons", "items": [{"icon": "moon", "label": "No moon", "off": True}]}
+    spec.validate(s, "Scene 1")
+    reds = lambda im: sum(p[0] > 200 and p[1] < 110 and p[2] < 110 for p in im.get_flattened_data())
+    on = dict(s, items=[{"icon": "moon", "label": "No moon"}])
+    assert reds(frame_image(s, 4)) > reds(frame_image(on, 4)) + 2000
+
+
+def test_a_single_icon_is_drawn_larger():
+    dark = lambda n: sum(p[2] > 250 and p[0] > 250 for p in frame_image(
+        {"type": "icons", "bg": "night", "items": [{"icon": "moon"}] * n}, 4).crop((660, 200, 1260, 880)).get_flattened_data())
+    assert dark(1) > 1.5 * dark(2)
+
+
+def test_flow_carries_the_chosen_icon_or_nothing():
+    s = {"type": "flow", "items": [{"icon": "person"}, {"icon": "bank"}]}
+    coin, letter, none = (frame_image(dict(s, **k), 4).tobytes() for k in ({}, {"carry": "letter"}, {"carry": "none"}))
+    assert len({coin, letter, none}) == 3
+    spec.validate(dict(s, carry="none"), "Scene 1")
+    with pytest.raises(PackError, match="unknown icon \"unicorn\""):
+        spec.validate(dict(s, carry="unicorn"), "Scene 1")
