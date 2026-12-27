@@ -1,4 +1,5 @@
 """`ytvc listen`: word timings (whisper-cli) and pauses (ffmpeg silencedetect) for each chapter voiceover."""
+import difflib
 import json
 import re
 import subprocess
@@ -70,6 +71,25 @@ def parse_whisper(data, silences, total):
     return words
 
 
+def drop_invented(words, spoken):
+    """
+    Leaves out words the transcriber made up: at the end of a chapter it can repeat a line or add a stray word.
+
+    Only words with nothing in their place in the text go; "2011" for "twenty eleven" stays.
+
+    Parameters:
+    words (list[Word]): The transcript.
+    spoken (str): What the voice was given to say.
+
+    Returns:
+    list[Word]: The words that were really spoken.
+    """
+    pieces = [(p, i) for i, w in enumerate(words) for p in normalize(w.text).split()]
+    ops = difflib.SequenceMatcher(None, [p for p, _ in pieces], normalize(spoken).split(), autojunk=False).get_opcodes()
+    kept = {pieces[k][1] for op, a, b, _, _ in ops if op != "delete" for k in range(a, b)}
+    return [w for i, w in enumerate(words) if i in kept]
+
+
 def parse_silences(log, total):
     starts = [float(x) for x in re.findall(r"silence_start: ([\d.]+)", log)]
     ends = [float(x) for x in re.findall(r"silence_end: ([\d.]+)", log)]
@@ -86,7 +106,7 @@ def load(path):
     return [Word(**w) for w in d["words"]], [tuple(s) for s in d["silences"]]
 
 
-def transcribe(audio, out_json, model=DEFAULT_MODEL):
+def transcribe(audio, out_json, model=DEFAULT_MODEL, spoken=None):
     """
     Writes one chapter's words and pauses to a JSON file next to the pack.
 
@@ -94,6 +114,7 @@ def transcribe(audio, out_json, model=DEFAULT_MODEL):
     audio (Path): The chapter voiceover (mp3/wav).
     out_json (Path): Where the transcript goes.
     model (Path): The whisper ggml model.
+    spoken (str): The text the voice was given, when it is known: words that are not in it are dropped.
 
     Returns:
     tuple[list[Word], list[tuple[float, float]]]: Words and silences, in seconds.
@@ -113,6 +134,8 @@ def transcribe(audio, out_json, model=DEFAULT_MODEL):
     total = media.probe(audio)["frames"] / media.FPS
     silences = parse_silences(log, total)
     words = parse_whisper(data, silences, total)
+    if spoken:
+        words = drop_invented(words, spoken)
     save(out_json, words, silences)
     return words, silences
 
