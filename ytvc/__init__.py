@@ -1,3 +1,3 @@
 """YouTube story video creator: story pack -> Premiere Pro XML."""
 
-__version__ = "0.20.0"
+__version__ = "0.21.0"
