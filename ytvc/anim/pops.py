@@ -1,16 +1,14 @@
-"""Short texts that pop up over a bold scene when their words are spoken: a day counter, a number, a word, a name."""
-import math
-
+"""Short texts over a bold scene when their words are spoken: a day ribbon, a number, a word, a name tag."""
 from . import draw as d
 from . import parts
 from .cast import fill, rgb
 
 HOLD = {"day": 3.6, "number": 3.0, "word": 2.4, "name": 3.8}     # seconds on screen, less if another text follows
-OUT = .25                                                       # fading out, the last part of HOLD
+OPEN, OUT = .3, .25                                             # opening at the start of HOLD, fading out at its end
 YELLOW, WHITE = "#ffd45c", "#ffffff"
+RIBBON, FOLD = "#b8305a", "#7d1d45"
 SIDES = {"left": (490, 390, 880, 1.0), "right": (1430, 390, 880, 1.0),
          "center": (960, 190, 1500, .68)}                       # centre x, y, widest, size; the centre one is above the heads
-LEFT = 100                                                      # where the day counter and the name card start
 
 
 def number(item, k):
@@ -20,86 +18,56 @@ def number(item, k):
     return f"{item.get('prefix', '')}{value * k:,.{places}f}{item.get('suffix', '')}"
 
 
-def _shadow(c, x, y, w, h):
-    """A soft dark patch, so the text reads on any backdrop."""
-    c.save()
-    c.translate(x, y)
-    c.scale(1, h / w)
-    parts.glow(c, 0, 0, w, "#12062b", .55)
-    c.restore()
-
-
-def _letters(c, s, x, y, size, since, tired, face):
+def _tag(c, s, x, y, size, room, since, point=0):
     """
-    Heavy text centred on (x, y) that is as tired as its reader.
+    White text on a coloured plate that opens from its middle, then stands still.
 
-    0 pops in, 1 trembles, 2 also sees double, 3 arrives letter by letter and sags.
+    Parameters:
+    x (float): The middle of the plate.
+    room (float): The widest the text may be; longer text gets smaller.
+    point (int): How far the ends reach out to a point, as on a ribbon; 0 for a plain tag.
     """
-    if not tired:
-        parts.big_text(c, s, x, y, size, scale=d.pop(d.win(since, 0, .4)), face=face)
-        return
-    w = d.text_width(s, size, "ExtraBold")
-    c.push_group()
-    parts.big_text(c, s, x, y, size, face=face)
-    whole = c.pop_group()
-    if tired > 1:
-        for way in (-1, 1):
-            c.save()
-            c.translate(way * size * (.07 + .03 * math.sin(since * 2.3)), way * size * .02)
-            c.set_source(whole)
-            c.paint_with_alpha(.30 * d.win(since, .1, .5))
-            c.restore()
-    for i, _ in enumerate(s):
-        a, b = (x - w / 2 + d.text_width(s[:n], size, "ExtraBold") if n else x - w / 2 for n in (i, i + 1))
-        start = i * .10 if tired == 3 else 0
-        if since < start or s[i] == " ":
-            continue
-        sag = d.win(since, start + .3, 1.4) if tired == 3 else 0
-        k = d.pop(d.win(since, start, .4))
-        mid = (a + b) / 2
-        c.save()
-        c.translate(mid + tired * 1.3 * math.sin(since * 21 + i * 2), y + tired * 1.3 * math.sin(since * 26 + i * 3)
-                    + sag * size * (.05 + .16 * abs(math.sin(i * 2.1 + 1))))
-        c.rotate(sag * .17 * math.sin(i * 1.7 + 1))
-        c.scale(k, k)
-        c.translate(-mid, -y)
-        c.rectangle(a - (30 if i == 0 else 0), y - size, b - a + (30 if i == 0 else 0) + (30 if i == len(s) - 1 else 0), size * 2)
-        c.clip()
-        c.set_source(whole)
-        c.paint()
-        c.restore()
+    size = d.fit_size(s, size, room)
+    k = 1 - (1 - d.win(since, 0, OPEN)) ** 3
+    w, h = (d.text_width(s, size) / 2 + size * .62) * k, size * .86
+    for dy, col in ((7, FOLD), (0, RIBBON)):
+        d.poly(c, [(x - w, y - h + dy), (x + w, y - h + dy), (x + w + point * k, y + dy), (x + w, y + h + dy),
+                   (x - w, y + h + dy), (x - w - point * k, y + dy)])
+        fill(c, col)
+    y += size * .10 * any(ch in "gjpqy" for ch in s)            # d.text centres the ink; keep the capitals in the middle
+    d.text(c, s, x, y, size, col=rgb(WHITE), alpha=d.win(since, OPEN * .6, .2))
 
 
-def _corner(c, item, since, slide):
-    """The day counter (top left, or right) or the name card (bottom left), sliding in from its side."""
-    day = item["kind"] == "day"
-    s, y = item["text"].upper() if day else item["text"], 140 if day else 850
-    size = d.fit_size(s, 130 if day else 88, 900, "ExtraBold")
-    sub = d.fit_size(item.get("sub", ""), 50, 900, "ExtraBold")
-    w = max(d.text_width(s, size, "ExtraBold"), d.text_width(item.get("sub", ""), sub, "ExtraBold"))
-    right = item.get("side") == "right"
-    c.translate((1 if right else -1) * (LEFT + w + 80) * (1 - slide) + (d.W - 2 * LEFT - w if right else 0), 0)
-    _shadow(c, LEFT + w / 2, y + 40, w * .8 + 160, 190)
-    if not day:
-        d.rrect(c, LEFT - 34, y - 46, 12, 150 if item.get("sub") else 92, 6)
-        fill(c, YELLOW)
-    _letters(c, s, LEFT + d.text_width(s, size, "ExtraBold") / 2, y, size, since + (0 if item.get("tired") else 1),
-             item.get("tired", 0), YELLOW if day else WHITE)
-    if item.get("sub"):
-        parts.big_text(c, item["sub"], LEFT + d.text_width(item["sub"], sub, "ExtraBold") / 2, y + size * .5 + 44, sub,
-                       face=WHITE if day else YELLOW)
+def _sub(c, s, x, y, size, room, since):
+    """The small line that belongs to a text, faded in after it."""
+    if s:
+        parts.big_text(c, s, x, y, size, room, alpha=float(since >= OPEN))
 
 
-def _middle(c, item, since):
-    """A number that counts up, or a word."""
+def _number(c, item, since):
     x, y, room, k = SIDES[item.get("side", "right")]
-    final = number(item, 1) if item["kind"] == "number" else item["text"].upper()
-    s = number(item, 1 - (1 - d.win(since, 0, .8)) ** 3) if item["kind"] == "number" else final
-    size = d.fit_size(final, int((270 if item["kind"] == "number" else 170) * k), room, "ExtraBold")
-    _shadow(c, x, y + 20, min(room, d.text_width(final, size, "ExtraBold")) * .62 + 160, size * 1.5)
-    _letters(c, s, x, y, size, since, item.get("tired", 0), YELLOW)
-    if item.get("sub"):
-        parts.big_text(c, item["sub"], x, y + size * .62 + 62 * k, int(84 * k), room, d.pop(d.win(since, .2, .4)), WHITE)
+    final = number(item, 1)
+    size = d.fit_size(final, int(250 * k), room, "ExtraBold")
+    parts.big_text(c, number(item, 1 - (1 - d.win(since, 0, .8)) ** 3), x, y, size, face=YELLOW)
+    _sub(c, item.get("sub"), x, y + size * .62 + 58 * k, int(80 * k), room, since)
+
+
+def _draw(c, item, since):
+    kind, s, sub = item["kind"], item.get("text"), item.get("sub")
+    if kind == "number":
+        _number(c, item, since)
+    elif kind == "day":
+        _tag(c, s, d.W / 2, 100, 56, 1100, since, 34)
+        _sub(c, sub, d.W / 2, 190, 40, 1100, since)
+    elif kind == "word":
+        x, y, room, k = SIDES[item.get("side", "right")]
+        _tag(c, s, x, y, int(92 * max(k, .8)), room - 140, since)
+        _sub(c, sub, x, y + 128, 46, room, since)
+    else:
+        size = d.fit_size(s, 62, 800)
+        x = 100 + d.text_width(s, size) / 2 + size * .62
+        _tag(c, s, x, 860, size, 800, since)
+        _sub(c, sub, 100 + d.text_width(sub or "", 42, "ExtraBold") / 2, 955, 42, None, since)
 
 
 def draw(c, t, items, times):
@@ -110,10 +78,7 @@ def draw(c, t, items, times):
             continue
         c.save()
         c.push_group()
-        if item["kind"] in ("day", "name"):
-            _corner(c, item, t - at, 1 - (1 - d.win(t, at, .45)) ** 3)
-        else:
-            _middle(c, item, t - at)
+        _draw(c, item, t - at)
         c.pop_group_to_source()
-        c.paint_with_alpha(1 - d.win(t, end - OUT, OUT))
+        c.paint_with_alpha(min(1, (t - at) / .1 + .2) * (1 - d.win(t, end - OUT, OUT)))
         c.restore()
