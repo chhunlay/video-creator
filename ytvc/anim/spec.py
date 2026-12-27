@@ -8,14 +8,15 @@ ICON_NAMES = (
     "coin", "cash", "bank", "house", "car", "shop", "card", "phone", "person", "people", "chart_up", "chart_down",
     "clock", "piggy", "gold", "shield", "lock", "question", "idea", "globe", "factory", "briefcase", "school",
     "heart", "warning", "check", "cross", "cart", "gift", "plane", "document", "calendar", "percent", "fire",
-    "tree", "star",
+    "tree", "star", "candle", "lamp", "ship", "letter", "radio", "tv", "bell", "bed", "laptop", "robot", "hammer",
+    "moon", "tap",
 )
 
 # type -> (required keys, optional keys, keys every item may have, item count range or None)
 TYPES = {
     "title": (("text",), ("sub", "bg"), None, None),
-    "icons": (("items",), ("title", "bg"), ("icon", "label", "at"), (1, 5)),
-    "flow": (("items",), ("title", "bg"), ("icon", "label", "at"), (2, 5)),
+    "icons": (("items",), ("title", "bg"), ("icon", "label", "at", "off"), (1, 5)),
+    "flow": (("items",), ("title", "bg", "carry"), ("icon", "label", "at"), (2, 5)),
     "compare": (("left", "right"), ("title", "bg"), ("icon", "label", "value", "at"), None),
     "bars": (("items",), ("title", "bg", "prefix", "suffix"), ("label", "value", "color", "at"), (1, 6)),
     "counter": (("value",), ("from", "prefix", "suffix", "label", "icon", "decimals", "bg"), None, None),
@@ -74,10 +75,13 @@ def _map_item(it, where):
     if not isinstance(it["route"], list) or not 2 <= len(it["route"]) <= 8:
         raise PackError(f"{where}: \"route\" must be a list of 2-8 stops.")
     for n, stop in enumerate(it["route"], 1):
-        if isinstance(stop, dict) and set(stop) <= {"place", "lat", "lon"} and _names([stop.get("place")]):
+        if isinstance(stop, dict) and set(stop) <= {"place", "lat", "lon"} and (
+                _names([stop["place"]]) if "place" in stop else stop):
             _coords(stop, f"{where} stop {n}")
         elif not _names([stop]):
             raise PackError(f"{where} stop {n} must be a name or {{\"place\", \"lat\", \"lon\"}}.")
+    if any(isinstance(s, dict) and "place" not in s for s in (it["route"][0], it["route"][-1])):
+        raise PackError(f"{where}: the first and last stop of a route need a name.")
 
 
 def validate(spec, where):
@@ -106,6 +110,8 @@ def validate(spec, where):
         raise PackError(f"{where}: unknown mood \"{spec['mood']}\" (use {', '.join(MOODS)}).")
     if "icon" in spec:
         _icon(spec["icon"], where)
+    if spec.get("carry", "none") != "none":
+        _icon(spec["carry"], where)
     if kind == "counter" and not isinstance(spec["value"], (int, float)):
         raise PackError(f"{where}: counter \"value\" must be a number.")
     if kind == "map" and "focus" in spec and not _names(spec["focus"]):
