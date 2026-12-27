@@ -1,9 +1,10 @@
-"""The `ytvc` command: check, listen, voice, draft, animate, imagine, build, short, thumbnail, feedback."""
+"""The `ytvc` command: check, listen, voice, draft, animate, imagine, review, build, short, thumbnail, feedback."""
 import argparse
 import sys
+import webbrowser
 from pathlib import Path
 
-from . import __version__, build, draft, feedback, imagine, pack, short, story, transcript, voice
+from . import __version__, build, draft, feedback, imagine, pack, review, short, story, transcript, voice
 from .errors import PackError
 
 
@@ -67,6 +68,13 @@ def cmd_imagine(args):
               f"{', '.join(map(str, skipped))}")
 
 
+def cmd_review(args):
+    page, problems = review.make(args.folder)
+    print(f"Review page: {page.name} ({problems} problem(s) found)")
+    if not args.no_open:
+        webbrowser.open(page.as_uri())
+
+
 def cmd_build(args):
     xml, warnings = build.build(args.folder, args.library, placeholders=args.placeholders)
     print(f"Done: {xml.name}")
@@ -110,6 +118,7 @@ def main(argv=None):
                             ("draft", cmd_draft, "write a first story.json and shot list"),
                             ("animate", cmd_animate, "draw the scenes that have an \"anim\" entry"),
                             ("imagine", cmd_imagine, "make free AI pictures for scenes with \"ai\""),
+                            ("review", cmd_review, "make a page to check every scene before Premiere"),
                             ("build", cmd_build, "build the next <title> vN.xml from story.json"),
                             ("short", cmd_short, "build vertical Shorts from story.json \"shorts\""),
                             ("thumbnail", cmd_thumbnail, "make three thumbnail designs"),
@@ -130,6 +139,8 @@ def main(argv=None):
         if name == "short":
             p.add_argument("--library", type=Path, default=build.DEFAULT_LIBRARY)
             p.add_argument("--only", type=int, nargs="*", default=[], help="short numbers to build")
+        if name == "review":
+            p.add_argument("--no-open", action="store_true", help="don't open the page in the browser")
         if name == "build":
             p.add_argument("--library", type=Path, default=build.DEFAULT_LIBRARY)
             p.add_argument("--placeholders", action="store_true", help="placeholder cards for missing scenes")

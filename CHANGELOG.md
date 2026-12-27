@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.0 - 2026-12-27
+
+### Added
+- `ytvc review`: writes and opens `Review.html`, an offline page with every scene's picture, sentence, length, labels
+  and sounds, a play button for its part of the voiceover, a strip that shows the pacing, and a filter for flagged
+  scenes. It flags missing or unreadable pictures, videos that are too short, scenes held too long and the pacing
+  warnings, and works before the pictures exist.
+
 ## 0.10.0 - 2026-12-27
 
 ### Added

@@ -17,6 +17,7 @@ class Placed:
     end: int
     motion: str | None = None
     reveals: list[int] = field(default_factory=list)   # frames after start where later parts appear
+    word: int = 0                                      # scenes: index of the first word in their chapter
 
 
 @dataclass
@@ -118,7 +119,7 @@ def layout(story, transcripts, chapter_frames):
     for k, sc in enumerate(story.scenes):
         words = chapter(sc.chapter, f"Scene {sc.scene}")
         if sc.phrase == "start":
-            s = start[sc.chapter]
+            idx, s = 0, start[sc.chapter]
         else:
             try:
                 idx = find_phrase(words, sc.phrase, last.get(sc.chapter, 0))
@@ -128,7 +129,7 @@ def layout(story, transcripts, chapter_frames):
             s = at(sc.chapter, idx, snap=True)
         if scenes and s <= scenes[-1].start:
             raise PackError(f"Scene {sc.scene} starts before or with the scene above it: check the order.")
-        scenes.append(Placed(sc, s, 0, sc.motion or MOTION_CYCLE[k % len(MOTION_CYCLE)]))
+        scenes.append(Placed(sc, s, 0, sc.motion or MOTION_CYCLE[k % len(MOTION_CYCLE)], word=idx))
     if not scenes:
         raise PackError("story.json has no scenes.")
     scenes[0].start = 0
