@@ -243,10 +243,11 @@ hills, light and shadow. Without it a story keeps the classic look. It also adds
 
 ### Shots
 
-Bold style only. Change the kind of shot almost every time: a place, then a face, then only the eyes, then one idea.
+Bold style only. Change the kind of shot almost every time: a place, then a face, then one idea.
+The `eyes` shot (the eyes fill the screen) is kept for older stories; leave it out of new ones.
 
 ```json
-{"type": "face", "who": "man", "mood": "worried", "tired": 2, "shot": "eyes"}
+{"type": "face", "who": "man", "mood": "worried", "tired": 2, "shot": "bust"}
 {"type": "idea", "thing": "hourglass", "label": "The sand keeps falling", "tone": "blue"}
 {"type": "split", "items": [{"thing": "coffee", "label": "Coffee"}, {"who": "man", "mood": "angry", "label": "Anger", "at": "angry"}]}
 {"type": "alone", "who": "man", "tired": 3, "eyes": true}
