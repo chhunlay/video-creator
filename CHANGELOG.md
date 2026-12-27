@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.13.0 - 2026-12-27
+
+### Added
+- 13 icons: candle, lamp, ship, letter, radio, tv, bell, bed, laptop, robot, hammer, moon, tap.
+- `"off": true` on an `icons` item crosses it out; `"carry"` on a `flow` picks what travels along it, or `none`.
+- Map routes can bend through unnamed `{"lat", "lon"}` points, e.g. to sail around a continent.
+
+### Changed
+- An `icons` scene with one item draws it larger.
+
+### Fixed
+- Word times could be up to a second early, so some cuts came before the previous sentence was over. Transcripts now
+  use whisper's precise timing. Older stories keep their transcripts; `ytvc listen --force` re-times them.
+- The transcriber sometimes left all punctuation out of a chapter.
+
 ## 0.12.0 - 2026-12-27
 
 ### Added

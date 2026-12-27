@@ -182,6 +182,9 @@ def place(where):
 
 
 def _name(where):
+    """The label of a stop; None for a point that is only there to bend the route."""
+    if isinstance(where, dict) and "place" not in where:
+        return None
     return (where["place"] if isinstance(where, dict) else where).partition(",")[0].strip()
 
 
@@ -346,6 +349,22 @@ def _curve(points):
     return out, [m / (total or 1) for m in marks]
 
 
+def _bend(points):
+    """A smooth line through all points (Catmull-Rom), with the distance at every step and the share at every point."""
+    ends = [points[0], *points, points[-1]]
+    out, total, marks = [(*points[0], 0.0)], 0.0, [0.0]
+    for p0, p1, p2, p3 in zip(ends, ends[1:], ends[2:], ends[3:]):
+        steps = max(8, int(math.dist(p1, p2) / 12))
+        for i in range(1, steps + 1):
+            u = i / steps
+            x, y = (0.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - e) * u * u + (3 * b - a - 3 * c + e) * u ** 3)
+                    for a, b, c, e in zip(p0, p1, p2, p3))
+            total += math.dist((x, y), out[-1][:2])
+            out.append((x, y, total))
+        marks.append(total)
+    return out, [m / (total or 1) for m in marks]
+
+
 def plan(spec):
     """
     Places a map scene on the frame: the view, the shapes in pixels, and labels that don't cover each other.
@@ -395,17 +414,19 @@ def _plan(key):
             beside.append((it.get("label") or _name(it), i, 0.0, (x, y), (10, 20), None))
         elif "route" in it:
             stops = [view.xy(*place(s)) for s in it["route"]]
-            line, marks = _curve(stops)
-            out.routes[i], out.stops[i] = line, [(x, y, m) for (x, y), m in zip(stops, marks)]
+            names = [_name(s) for s in it["route"]]
+            line, marks = _curve(stops) if all(names) else _bend(stops)
+            out.routes[i] = line
+            out.stops[i] = [(x, y, m) for (x, y), m, name in zip(stops, marks, names) if name]
             lines += [(x, y) for x, y, _ in line[::4]]
             if it.get("icon"):
                 x, y, _ = line[-1]
                 blocked.append((x - 48, y - 118, x + 48, y - 20))
-            for s, (x, y, m) in zip(it["route"], out.stops[i]):
+            for name, (x, y, m) in zip(filter(None, names), out.stops[i]):
                 blocked.append((x - 18, y - 18, x + 18, y + 18))
-                if _key(_name(s)) not in pinned:
-                    pinned.add(_key(_name(s)))
-                    beside.append((_name(s), i, m, (x, y), (0, 0), None))
+                if _key(name) not in pinned:
+                    pinned.add(_key(name))
+                    beside.append((name, i, m, (x, y), (0, 0), None))
             if it.get("label"):
                 x, y, _ = line[len(line) // 2]
                 beside.append((it["label"], i, 0.5, (x, y), (0, 0), None))

@@ -484,10 +484,232 @@ def star(c):
     fill(c, YELLOW)
 
 
+def _flame(c, x, y, h):
+    for size, col in ((1.0, ORANGE), (0.6, YELLOW)):
+        k = h * size
+        c.move_to(x, y - k)
+        c.curve_to(x + k * 0.55, y - k * 0.35, x + k * 0.4, y, x, y)
+        c.curve_to(x - k * 0.4, y, x - k * 0.55, y - k * 0.35, x, y - k)
+        fill(c, col)
+
+
+def candle(c):
+    circle(c, 0, -58, 42)
+    fill(c, YELLOW, 0.25)
+    rrect(c, -20, -20, 40, 90, 6)
+    fill(c, CREAM)
+    rrect(c, -20, -20, 14, 38, 6)
+    fill(c, shade(CREAM, 0.88))
+    c.move_to(0, -20)
+    c.line_to(0, -34)
+    stroke(c, NAVY, 5)
+    _flame(c, 0, -30, 60)
+    circle(c, 68, 72, 15)
+    stroke(c, shade(GOLD, 0.8), 9)
+    rrect(c, -70, 62, 140, 24, 12)
+    fill(c, GOLD)
+
+
+def lamp(c):
+    circle(c, 0, -30, 68)
+    fill(c, YELLOW, 0.25)
+    poly(c, [(-34, 25), (34, 25), (50, -60), (-50, -60)])
+    fill(c, (0.99, 0.93, 0.70))
+    _flame(c, 0, 18, 55)
+    poly(c, [(-34, 25), (34, 25), (50, -60), (-50, -60)])
+    stroke(c, NAVY, 8)
+    poly(c, [(-60, -60), (60, -60), (0, -95)])
+    fill(c, NAVY)
+    rrect(c, -10, 25, 20, 55, 4)
+    fill(c, NAVY)
+    rrect(c, -45, 76, 90, 18, 8)
+    fill(c, NAVY)
+
+
+def ship(c):
+    for x in (-38, 34):
+        c.move_to(x, 40)
+        c.line_to(x, -90)
+        stroke(c, BROWN, 8)
+    for x, y, w, h in ((-38, -82, 52, 44), (-38, -32, 64, 52), (34, -72, 48, 40), (34, -26, 58, 46)):
+        c.move_to(x - w / 2, y)
+        c.line_to(x + w / 2, y)
+        c.curve_to(x + w / 2 + 12, y + h * 0.5, x + w / 2 + 6, y + h * 0.8, x + w / 2, y + h)
+        c.line_to(x - w / 2, y + h)
+        c.curve_to(x - w / 2 + 12, y + h * 0.7, x - w / 2 + 10, y + h * 0.3, x - w / 2, y)
+        fill(c, CREAM)
+    poly(c, [(-95, 32), (95, 26), (66, 84), (-66, 84)])
+    fill(c, BROWN)
+    poly(c, [(-95, 32), (95, 26), (89, 40), (-91, 44)])
+    fill(c, GOLD)
+
+
+def letter(c):
+    rrect(c, -92, -62, 184, 124, 10)
+    fill(c, CREAM)
+    c.move_to(-88, 56)
+    c.line_to(-20, -4)
+    c.move_to(88, 56)
+    c.line_to(20, -4)
+    stroke(c, shade(CREAM, 0.75), 6)
+    poly(c, [(-90, -58), (90, -58), (0, 22)])
+    fill(c, shade(CREAM, 0.88))
+    circle(c, 0, 10, 24)
+    fill(c, RED)
+    circle(c, 0, 10, 13)
+    fill(c, shade(RED, 0.8))
+
+
+def radio(c):
+    rrect(c, -90, -62, 180, 146, 22)
+    fill(c, BROWN)
+    circle(c, -34, 6, 42)
+    fill(c, shade(BROWN, 0.6))
+    for r in (32, 20, 8):
+        circle(c, -34, 6, r)
+        stroke(c, GOLD, 5)
+    rrect(c, 22, -38, 54, 36, 6)
+    fill(c, (0.99, 0.90, 0.60))
+    c.move_to(50, -8)
+    c.line_to(60, -34)
+    stroke(c, RED, 4)
+    for x in (34, 64):
+        circle(c, x, 34, 11)
+        fill(c, GOLD)
+    rrect(c, -70, 82, 24, 12, 4)
+    rrect(c, 46, 82, 24, 12, 4)
+    fill(c, NAVY)
+
+
+def tv(c):
+    for x in (-44, 44):
+        c.move_to(0, -48)
+        c.line_to(x, -90)
+        stroke(c, NAVY, 7)
+    rrect(c, -92, -50, 184, 128, 18)
+    fill(c, BROWN)
+    rrect(c, -76, -34, 118, 96, 20)
+    fill(c, (0.60, 0.82, 0.98))
+    poly(c, [(-60, -10), (-20, -24), (-40, 30)])
+    fill(c, WHITE, 0.5)
+    for y in (-14, 16):
+        circle(c, 66, y, 12)
+        fill(c, GOLD)
+    for x in (-60, 40):
+        rrect(c, x, 76, 20, 18, 4)
+        fill(c, NAVY)
+
+
+def bell(c):
+    circle(c, 0, 74, 17)
+    fill(c, shade(GOLD, 0.7))
+    circle(c, 0, -80, 13)
+    fill(c, shade(GOLD, 0.8))
+    c.move_to(-78, 62)
+    c.curve_to(-48, 30, -58, -76, 0, -76)
+    c.curve_to(58, -76, 48, 30, 78, 62)
+    c.close_path()
+    fill(c, GOLD)
+    rrect(c, -88, 54, 176, 18, 9)
+    fill(c, shade(GOLD, 0.8))
+
+
+def bed(c):
+    rrect(c, -94, -60, 16, 140, 6)
+    rrect(c, 78, -8, 16, 88, 6)
+    fill(c, BROWN)
+    rrect(c, -80, 20, 160, 38, 6)
+    fill(c, shade(BROWN, 0.8))
+    rrect(c, -80, -6, 160, 34, 10)
+    fill(c, WHITE)
+    rrect(c, -74, -34, 54, 32, 12)
+    fill(c, (0.80, 0.88, 0.96))
+    rrect(c, -22, -20, 102, 56, 14)
+    fill(c, BLUE)
+
+
+def laptop(c):
+    rrect(c, -72, -70, 144, 108, 10)
+    fill(c, NAVY)
+    rrect(c, -62, -60, 124, 88, 4)
+    fill(c, (0.60, 0.82, 0.98))
+    for y, w in ((-44, 70), (-22, 96), (0, 50)):
+        rrect(c, -48, y, w, 11, 5)
+        fill(c, WHITE)
+    poly(c, [(-72, 40), (72, 40), (94, 66), (-94, 66)])
+    fill(c, GREY)
+    rrect(c, -20, 50, 40, 9, 4)
+    fill(c, shade(GREY, 0.75))
+
+
+def robot(c):
+    c.move_to(0, -62)
+    c.line_to(0, -82)
+    stroke(c, NAVY, 7)
+    circle(c, 0, -84, 11)
+    fill(c, RED)
+    for x in (-90, 72):
+        rrect(c, x, -30, 18, 44, 6)
+        fill(c, shade(GREY, 0.75))
+    rrect(c, -74, -62, 148, 108, 24)
+    fill(c, (0.80, 0.85, 0.92))
+    rrect(c, -58, -44, 116, 70, 18)
+    fill(c, NAVY)
+    for x in (-28, 28):
+        circle(c, x, -14, 13)
+        fill(c, (0.45, 0.90, 0.95))
+    c.arc(0, -2, 16, 0.4, math.pi - 0.4)
+    stroke(c, (0.45, 0.90, 0.95), 5)
+    rrect(c, -46, 52, 92, 40, 14)
+    fill(c, BLUE)
+
+
+def hammer(c):
+    c.save()
+    c.rotate(0.6)
+    rrect(c, -11, -40, 22, 132, 8)
+    fill(c, BROWN)
+    rrect(c, -58, -80, 116, 46, 10)
+    fill(c, GREY)
+    rrect(c, -58, -80, 26, 46, 8)
+    fill(c, shade(GREY, 0.75))
+    c.restore()
+
+
+def moon(c):
+    c.arc(0, 0, 88, 0.35 * math.pi, 1.65 * math.pi)
+    c.curve_to(-30, -50, -30, 50, 40, 78.4)
+    c.close_path()
+    fill(c, (1.0, 0.92, 0.65))
+    for x, y, r in ((-52, -20, 11), (-34, 34, 8), (-64, 20, 6)):
+        circle(c, x, y, r)
+        fill(c, (0.93, 0.82, 0.52))
+
+
+def tap(c):
+    rrect(c, -90, -34, 130, 34, 8)
+    fill(c, GREY)
+    c.move_to(28, -17)
+    c.curve_to(62, -17, 62, 0, 62, 26)
+    c.set_line_cap(0)
+    c.set_source_rgb(*GREY)
+    c.set_line_width(34)
+    c.stroke()
+    rrect(c, -34, -64, 18, 34, 4)
+    fill(c, shade(GREY, 0.75))
+    rrect(c, -62, -80, 74, 20, 10)
+    fill(c, BLUE)
+    c.move_to(62, 40)
+    c.curve_to(84, 72, 78, 90, 62, 90)
+    c.curve_to(46, 90, 40, 72, 62, 40)
+    fill(c, (0.40, 0.70, 0.96))
+
+
 ICONS = {f.__name__: f for f in (
     coin, cash, bank, house, car, shop, card, phone, person, people, chart_up, chart_down, clock, piggy, gold,
     shield, lock, question, idea, globe, factory, briefcase, school, heart, warning, check, cross, cart, gift,
-    plane, document, calendar, percent, fire, tree, star)}
+    plane, document, calendar, percent, fire, tree, star, candle, lamp, ship,
+    letter, radio, tv, bell, bed, laptop, robot, hammer, moon, tap)}
 
 
 def icon(c, name, x, y, size, k=1.0, rot=0.0):
