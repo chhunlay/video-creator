@@ -50,7 +50,7 @@ Tested by rebuilding *The Wrong Turn That Started WWI*: all 83 cuts within 0.3 s
 ```bash
 brew install ffmpeg whisper-cpp
 python3 -m venv .venv && .venv/bin/pip install -e '.[dev,voice,anim,ai]'
-.venv/bin/pytest            # 248 tests
+.venv/bin/pytest            # 299 tests
 ```
 
 The Inter font downloads into `fonts/` on the first build, the Kokoro voice model (~340 MB) into
@@ -215,7 +215,9 @@ hills, light and shadow. Without it a story keeps the classic look. It also adds
 - `cast`: up to 3 people, left to right. `who`: man, woman, child, elder. `do`: stand, walk, talk, sit, point, wave.
   `mood` as below, `holds` any icon, `say` a speech bubble (`at`: the phrase that brings it up), `face`: left or right.
 - When everybody walks the same way outdoors the camera follows them; otherwise a walker comes in and stops.
-- The `person` type takes `who` too. Maps are dark unless `bg` says otherwise.
+- The `person` type takes `who` too.
+- Icons, charts, cards and titles get light and depth. On maps, countries rise off the land and lights run along the
+  routes; `bg` picks the time: `sky` day, `plain` sunset (default), `night` night.
 
 ### Maps
 
