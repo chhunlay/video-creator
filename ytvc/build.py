@@ -96,6 +96,14 @@ def spoken(words, chapter_start, start, end):
     return " ".join(w.text for w in words if start <= chapter_start + round(w.start * media.FPS) < end)
 
 
+def gap_warning(p, info):
+    """A warning when a scene's video is shorter than its place on the timeline, else None."""
+    if info["frames"] is None or info["frames"] >= p.end - p.start:
+        return None
+    return (f"Scene {p.item.scene} video is {info['frames'] / 30:.1f} s but its slot is "
+            f"{(p.end - p.start) / 30:.1f} s: a gap will show (add a picture after it).")
+
+
 def make_placeholder(pack_dir, p, text, fonts, warnings):
     """Pack Media/Placeholders/Scene NNN.jpg; an existing one is reused (Premiere may have imported it)."""
     out_dir = pack_dir / "Placeholders"
@@ -151,9 +159,9 @@ def build(folder, library=DEFAULT_LIBRARY, log=print, placeholders=False):
             clip.motion = audio.motion(p.motion, info["width"], info["height"])
         else:
             clip.motion = audio.motion("still", info["width"], info["height"], cover=1.0)
-            if info["frames"] < p.end - p.start:
-                warnings.append(f"Scene {p.item.scene} video is {info['frames'] / 30:.1f} s but its slot is "
-                                f"{(p.end - p.start) / 30:.1f} s: a gap will show (add a picture after it).")
+            gap = gap_warning(p, info)
+            if gap:
+                warnings.append(gap)
         scenes.append(clip)
     warnings += pacing.check(lay, stills)
 
