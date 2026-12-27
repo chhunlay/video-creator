@@ -25,6 +25,8 @@
   gives every picture the same size, re-encodes videos so Premiere imports them, skips character sheets and
   covers, and writes a numbered **contact sheet** for the visual check.
 - **`ytvc listen`**: whisper word timings + the pauses in each voiceover (`Pack Media/Transcript/`).
+- **`ytvc review`**: one page (`Review.html`) with every scene's picture, sentence, length, labels and sounds, a play
+  button for its voice, and its problems flagged, to check the story before opening Premiere.
 - **`ytvc build`**: from `story.json` writes the next `<title> vN.xml` (never overwrites), with
   - scene cuts snapped to pauses in the voice, slow zooms and pans on every picture,
   - date lines, name cards, stat cards, timed lists, number plates and an optional end screen in a clean cinematic style
@@ -48,7 +50,7 @@ Tested by rebuilding *The Wrong Turn That Started WWI*: all 83 cuts within 0.3 s
 ```bash
 brew install ffmpeg whisper-cpp
 python3 -m venv .venv && .venv/bin/pip install -e '.[dev,voice,anim,ai]'
-.venv/bin/pytest            # 124 tests
+.venv/bin/pytest            # 136 tests
 ```
 
 The Inter font downloads into `fonts/` on the first build, the Kokoro voice model (~340 MB) into
@@ -92,7 +94,7 @@ story.json, else `catalog.json`, else the file's own tags; an unknown artist is 
 5. AI pictures: Claude gives scenes an `"ai"` prompt ([AI pictures](#ai-pictures)), then `ytvc imagine "<folder>"`.
    Own pictures: `ytvc build --placeholders "<folder>"` reviews the timing before they exist; save them as
    `Scene 1.jpg` ... in the folder.
-6. `ytvc check "<folder>"`, then `ytvc build "<folder>"`.
+6. `ytvc check "<folder>"`, `ytvc review "<folder>"` ([Review page](#review-page)), then `ytvc build "<folder>"`.
 7. Optional: `ytvc short "<folder>"` and `ytvc thumbnail "<folder>"` ([Shorts and thumbnails](#shorts-and-thumbnails)).
 
 ### From a story pack (your own voiceovers)
@@ -100,10 +102,21 @@ story.json, else `catalog.json`, else the file's own tags; an unknown artist is 
 1. Save the pack in a story folder, e.g. `~/Documents/Youtube/05. <Story>/`.
 2. `ytvc check "<folder>"`: Claude looks at `Pack Media/Contact sheet.jpg` for bad pictures.
 3. `ytvc listen "<folder>"`: Claude reads `Pack Media/Transcript/Chapter N.txt`.
-4. Claude writes `<folder>/story.json`, then `ytvc build "<folder>"`.
+4. Claude writes `<folder>/story.json`; check it with `ytvc review "<folder>"`, then `ytvc build "<folder>"`.
 5. In Premiere: *Window → Extensions → Claude Updater*, choose the story folder, tick the new version, **Load latest**.
 6. Feedback: add markers, click **Send feedback**, then `ytvc feedback "<folder>"`; Claude edits `story.json`,
    writes the `changes` list and builds again (v2, v3 ...).
+
+## Review page
+
+`ytvc review "<folder>"` writes `Review.html` in the story folder and opens it (`--no-open` only writes it). It works
+offline and each run replaces it; it never touches a timeline.
+
+- The strip at the top shows every scene as wide as it is long; click one to jump to it.
+- **Play** on a scene plays only that scene's voice. The page plays the voiceovers from `Pack Media/`, so keep it in
+  the story folder.
+- Flagged: missing or unreadable pictures, videos shorter than their place, scenes held over 10 s, plus the pacing
+  warnings of `ytvc build`. A missing picture doesn't stop the page, so it also works before the pictures exist.
 
 ## story.json
 
@@ -240,6 +253,7 @@ ytvc/xmeml.py       FCP7 XML writer
 ytvc/outputs.py     changes, captions, description, credits, version number
 ytvc/feedback.py    Claude Updater panel feedback
 ytvc/build.py       build command
+ytvc/review.py      Review.html, the page to check before Premiere
 ytvc/anim/          animate: spec checks, drawing kit, icons, scene types, renderer; thumb.py thumbnails
 ytvc/short.py       vertical Shorts cut from the long video
 ytvc/imagine.py     AI pictures (FLUX.1 schnell via mflux)
