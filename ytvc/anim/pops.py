@@ -18,7 +18,7 @@ def number(item, k):
     return f"{item.get('prefix', '')}{value * k:,.{places}f}{item.get('suffix', '')}"
 
 
-def _tag(c, s, x, y, size, room, since, point=0):
+def tag(c, s, x, y, size, room, since, point=0):
     """
     White text on a coloured plate that opens from its middle, then stands still.
 
@@ -57,16 +57,16 @@ def _draw(c, item, since):
     if kind == "number":
         _number(c, item, since)
     elif kind == "day":
-        _tag(c, s, d.W / 2, 100, 56, 1100, since, 34)
+        tag(c, s, d.W / 2, 100, 56, 1100, since, 34)
         _sub(c, sub, d.W / 2, 190, 40, 1100, since)
     elif kind == "word":
         x, y, room, k = SIDES[item.get("side", "right")]
-        _tag(c, s, x, y, int(92 * max(k, .8)), room - 140, since)
+        tag(c, s, x, y, int(92 * max(k, .8)), room - 140, since)
         _sub(c, sub, x, y + 128, 46, room, since)
     else:
         size = d.fit_size(s, 62, 800)
         x = 100 + d.text_width(s, size) / 2 + size * .62
-        _tag(c, s, x, 860, size, 800, since)
+        tag(c, s, x, 860, size, 800, since)
         _sub(c, sub, 100 + d.text_width(sub or "", 42, "ExtraBold") / 2, 955, 42, None, since)
 
 
