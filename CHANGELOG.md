@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.17.0 - 2026-12-27
+
+### Added
+- `"time": "aurora"` for `story` scenes outdoors and at home: a night sky with moving curtains of light.
+- Icons: train, sun, telegraph, hook, drive.
+
 ## 0.16.0 - 2026-12-27
 
 ### Added

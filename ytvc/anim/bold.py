@@ -31,6 +31,7 @@ TIMES = {
                   path=("#3f5f8f", "#334c7c", "#283a68", "#1d2a53"), front=("#050a22", "#091233", "#0f1c47"),
                   haze="#5f74d8", wall=("#41417f", "#313068", "#5a5aa0"), lit="#ffd15c", edge="#03051a", star=1),
 }
+TIMES["aurora"] = dict(TIMES["night"], aurora=("#3dffa8", "#ff4f7a", "#5affc4"))
 KIND_TIME = {"sky": ("countryside", "day"), "city": ("street", "sunset"), "night": ("countryside", "night")}
 
 
@@ -76,6 +77,14 @@ def _sky(c, t, look, cam=0.0, orb=(1400, 270, 110)):
             x, y, r = (rnd.uniform(0, d.W) - cam * .02) % d.W, rnd.uniform(0, 520), rnd.uniform(1, 3.2)
             d.circle(c, x, y, r)
             fill(c, "#fff1dc", max(0, (1 - y / 560) * look["star"] * (.65 + .35 * math.sin(t * 2.4 + i))))
+    for i, col in enumerate(look.get("aurora", ())):                        # curtains of light, waving slowly
+        for x in range(-20, d.W + 40, 26):
+            foot = 330 + i * 95 + 60 * math.sin(x / 260 + t * .5 + i * 2) + 24 * math.sin(x / 90 - t * .8 + i)
+            tall = 250 + 70 * math.sin(x / 150 + t * .9 + i * 3)
+            a = .30 + .16 * math.sin(x / 70 + t * 1.6 + i)
+            _linear(c, foot - tall, foot, (0, col, 0), (.8, col, a), (1, col, 0))
+            c.rectangle(x, foot - tall, 27, tall)
+            c.fill()
     x, y, r = orb[0] - cam * .03, orb[1], orb[2]
     _glow(c, x, y, r * 3.7, look["glow"], .55)
     d.circle(c, x, y, r)

@@ -152,3 +152,20 @@ def test_a_speech_bubble_stays_clear_of_the_heading(who):
         s = {"type": "story", "place": "shop", "title": "The oldest payment system", "cast": [dict({"who": who}, **extra)]}
         return image(bold(s), 5.0).crop((0, 0, W, 175)).tobytes()
     assert top() == top(say="Pay me tomorrow.")
+
+
+@pytest.mark.parametrize("place", ["countryside", "street", "ocean", "home"])
+def test_an_aurora_colours_the_night_sky(place):
+    night, aurora = (image(bold({"type": "story", "place": place, "time": t})) for t in ("night", "aurora"))
+    assert night.tobytes() != aurora.tobytes()
+
+
+def test_an_aurora_needs_a_place_with_a_sky():
+    spec.validate({"type": "story", "place": "street", "time": "aurora"}, "Scene 1", "bold")
+    with pytest.raises(PackError, match="aurora"):
+        spec.validate({"type": "story", "place": "seabed", "time": "aurora"}, "Scene 1", "bold")
+
+
+@pytest.mark.parametrize("name", ["train", "sun", "telegraph", "hook", "drive"])
+def test_the_new_icons_can_be_used(name):
+    spec.validate({"type": "icons", "items": [{"icon": name}]}, "Scene 1")
