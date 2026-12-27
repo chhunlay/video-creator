@@ -687,7 +687,8 @@ def people(c, t, dur, spec, reveals):
             x += (1 if left else -1) * cast.WALK_SPEED * size * max(0, arrive - t)
             do = "walk" if t < arrive else "stand"
         speaking = at is not None and at <= t < at + .4 + .06 * len(m["say"])
-        cast.character(c, x, GROUND, SCALE, m["who"], t + i * .9, do, m.get("mood", "happy"), m.get("holds"), left, speaking)
+        cast.character(c, x, GROUND, SCALE, m["who"], t + i * .9, do, m.get("mood", "happy"), m.get("holds"), left, speaking,
+                       m.get("wear"))
         if at is not None and t >= at:
             bubbles.append((m, x, d.pop(d.win(t, at, .4))))
     if spec["place"] == "shop":
@@ -700,10 +701,11 @@ def people(c, t, dur, spec, reveals):
         _sparks(c, t, cam or 0, look)
     _edges(c, look)
     for m, x, k in bubbles:
-        _bubble(c, m, x, k, len(crew))
+        _bubble(c, m, x, k, len(crew), 22 if spec.get("title") else 60)
 
 
-def _bubble(c, m, x, k, n):
+def _bubble(c, m, x, k, n, gap):
+    """What someone says, `gap` pixels above their head (less under a heading, to stay clear of it)."""
     size, wrapped = 50, d.wrap(m["say"], 50, 620 if n < 3 else 440)
     while len(wrapped) > 3 and size > 30:
         size -= 4
@@ -714,7 +716,7 @@ def _bubble(c, m, x, k, n):
     w = max(d.text_width(s, size) for s in wrapped) + 90
     h = len(wrapped) * size * 1.25 + 60
     bx = min(max(x - w / 2, 50), d.W - 50 - w)
-    by = max(top - h - 60, 60)
+    by = max(top - h - gap, 60)
     d.bubble(c, bx, by, w, h, (x + 20, min(top - 6, by + h + 60)), k)
     c.save()
     c.translate(bx + w / 2, by + h / 2)

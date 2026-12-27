@@ -213,7 +213,8 @@ def _hair_front(c, p, who):
                   (14, -46), (-6, -32), (-28, -22), (-30, 6)], (base, base, lit), [(-90, 0)], [(10, -60)])
 
 
-def character(c, x, y, s, who, t, do="stand", mood="happy", holds=None, left=False, talking=False):
+def character(c, x, y, s, who, t, do="stand", mood="happy", holds=None, left=False, talking=False,
+              wear=None):
     """
     Draws one person with the feet at (x, y), facing right.
 
@@ -224,8 +225,12 @@ def character(c, x, y, s, who, t, do="stand", mood="happy", holds=None, left=Fal
     holds (str | None): An icon carried in the hand.
     left (bool): Face left.
     talking (bool): Move the mouth (while the speech bubble is up).
+    wear (str | None): Another colour for the clothes, so one figure can play several people.
     """
     p = PEOPLE[who]
+    if wear:
+        from .parts import TONES                   # parts builds on this module
+        p = dict(p, coat=TONES[wear])
     k, ph = s * p["size"], t * STEP
     c.save()
     c.translate(x, y)
