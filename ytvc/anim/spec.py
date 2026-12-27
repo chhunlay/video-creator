@@ -107,7 +107,7 @@ def _story(spec, where):
         raise PackError(f"{where}: a story scene has room for at most 3 people, not {len(cast)}.")
     for i, m in enumerate(cast, 1):
         at = f"{where} person {i}"
-        extra = set(m) - {"who", "do", "mood", "holds", "say", "at", "face"}
+        extra = set(m) - {"who", "do", "mood", "holds", "say", "at", "face", "wear"}
         if extra:
             raise PackError(f"{at} doesn't use {', '.join(sorted(extra))}.")
         if "who" not in m:
@@ -116,6 +116,7 @@ def _story(spec, where):
         _one_of(m.get("do", "stand"), ACTIONS, "do", at)
         _one_of(m.get("mood", "happy"), MOODS, "mood", at)
         _one_of(m.get("face", "left"), ("left", "right"), "face", at)
+        _one_of(m.get("wear", "blue"), COLOR_NAMES, "wear", at)
         if "holds" in m:
             _icon(m["holds"], at)
         if "say" in m and (not isinstance(m["say"], str) or not m["say"].strip()):
