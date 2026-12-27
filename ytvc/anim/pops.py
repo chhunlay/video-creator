@@ -47,7 +47,7 @@ def _sub(c, s, x, y, size, room, since):
 def _number(c, item, since):
     x, y, room, k = SIDES[item.get("side", "right")]
     final = number(item, 1)
-    size = d.fit_size(final, int(250 * k), room, "ExtraBold")
+    size = d.fit_size(final, int(250 * k), room * .82, "ExtraBold")     # clear of the picture beside it
     parts.big_text(c, number(item, 1 - (1 - d.win(since, 0, .8)) ** 3), x, y, size, face=YELLOW)
     _sub(c, item.get("sub"), x, y + size * .62 + 58 * k, int(80 * k), room, since)
 
