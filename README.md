@@ -50,7 +50,7 @@ Tested by rebuilding *The Wrong Turn That Started WWI*: all 83 cuts within 0.3 s
 ```bash
 brew install ffmpeg whisper-cpp
 python3 -m venv .venv && .venv/bin/pip install -e '.[dev,voice,anim,ai]'
-.venv/bin/pytest            # 185 tests
+.venv/bin/pytest            # 194 tests
 ```
 
 The Inter font downloads into `fonts/` on the first build, the Kokoro voice model (~340 MB) into
@@ -87,6 +87,7 @@ story.json, else `catalog.json`, else the file's own tags; an unknown artist is 
    Next paragraph (a short pause is left between paragraphs) ...
    ```
 2. `ytvc voice "<folder>"`: the chapter voiceovers and their transcripts (about 15 s for a minute of speech).
+   Write years as words ("eighteen twenty five"): the voice reads "1825." as a plain number.
    Changing the voice, speed or text later makes a new take (`Chapter 1 - take 2.wav`); old takes stay untouched.
 3. `ytvc draft "<folder>"`: `story.json` + `Shot list.txt`; Claude adds labels, sounds and music.
 4. Animated video: Claude gives scenes an `"anim"` entry ([Animated scenes](#animated-scenes)), checks
@@ -178,8 +179,8 @@ exactly as long as the scene's slot. A scene that already has a file is skipped,
 | type | needs | also takes |
 |---|---|---|
 | `title` | `text` | `sub` |
-| `icons` | `items` (1–5): `icon`, `label` | `title` |
-| `flow` | `items` (2–5): `icon`, `label`; arrows grow between them, then a coin travels along | `title` |
+| `icons` | `items` (1–5): `icon`, `label`, `"off": true` crosses it out ("no phone") | `title` |
+| `flow` | `items` (2–5): `icon`, `label`; arrows grow between them, then a coin travels along | `title`, `carry` (another icon instead of the coin, or `none`) |
 | `compare` | `left`, `right`: `label`, `icon`, `value` (the right side appears second, with "VS") | `title` |
 | `bars` | `items` (1–6): `label`, `value` (number), `color` | `title`, `prefix`, `suffix` |
 | `counter` | `value` (counts up) | `from`, `prefix`, `suffix`, `label`, `icon`, `decimals` |
@@ -195,7 +196,8 @@ exactly as long as the scene's slot. A scene that already has a file is skipped,
 - `mood`: happy, sad, think, surprised, angry. `color`: blue, red, green, yellow, purple, orange, navy, grey.
 - Icons: coin, cash, bank, house, car, shop, card, phone, person, people, chart_up, chart_down, clock, piggy, gold,
   shield, lock, question, idea, globe, factory, briefcase, school, heart, warning, check, cross, cart, gift, plane,
-  document, calendar, percent, fire, tree, star.
+  document, calendar, percent, fire, tree, star, candle, lamp, ship, letter, radio, tv, bell, bed, laptop, robot,
+  hammer, moon, tap.
 
 ### Maps
 
@@ -215,6 +217,7 @@ exactly as long as the scene's slot. A scene that already has a file is skipped,
 - Names are the everyday English ones; a wrong name is refused with a suggestion. When several cities share a name the
   biggest is used, or say which: `"Birmingham, Alabama"`. For old or small places give coordinates, also as a route
   stop: `{"place": "Constantinople", "lat": 41.0, "lon": 28.9}`.
+- A route stop with only `lat` and `lon` has no dot or label: it bends the route, e.g. to sail around Africa.
 - **Borders are today's**, drawn as they are controlled in practice, which can differ from a country's own claims.
   There are no historical borders: a list of modern countries only approximates an old empire.
 - The data is [Natural Earth](https://www.naturalearthdata.com/) (public domain, no credit needed), 8 MB downloaded
