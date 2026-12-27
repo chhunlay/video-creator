@@ -208,3 +208,22 @@ def test_the_travelling_icon_makes_way_for_a_pin_at_the_end():
     beside_pin = [(int(W / 2 + (x + dx - W / 2) * z), int(H / 2 + (y - 68 - H / 2) * z)) for dx in (-37, 37)]
     im = frame(s, 7.9)
     assert all(im.getpixel(p) == im.getpixel((p[0], p[1] + 30)) for p in beside_pin)     # plain land, no badge
+
+
+def test_a_route_bends_through_unnamed_points_without_labels_for_them():
+    around = [{"lat": 15, "lon": -25}, {"lat": -36, "lon": 18}, {"lat": -15, "lon": 60}]
+    s = {"type": "map", "items": [{"route": ["London", *around, "Kolkata"], "icon": "ship"}]}
+    spec.validate(s, "Scene 1")
+    p = maps.plan(s)
+    assert [lb.text for lb in p.labels] == ["London", "Kolkata"] and len(p.stops[0]) == 2
+    for pt in around:
+        x, y = p.view.xy(pt["lon"], pt["lat"])
+        assert min(abs(x - a) + abs(y - b) for a, b, _ in p.routes[0]) < 15
+    chad = p.view.xy(18, 15)
+    assert min(abs(chad[0] - a) + abs(chad[1] - b) for a, b, _ in p.routes[0]) > 100      # not across Africa
+
+
+@pytest.mark.parametrize("route", [[{"lat": 1, "lon": 1}, "Paris"], ["Paris", {"lat": 1, "lon": 1}]])
+def test_a_route_starts_and_ends_at_named_stops(route):
+    with pytest.raises(errors.PackError, match="first and last stop"):
+        spec.validate({"type": "map", "items": [{"route": route}]}, "Scene 3")
