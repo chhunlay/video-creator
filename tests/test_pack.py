@@ -74,3 +74,12 @@ def test_a_stopped_check_leaves_no_half_written_scene(tmp_path, monkeypatch):
     pack.check(tmp_path)
     assert media.probe(out / "Scene 001.mp4")["frames"] >= 60
     assert not list(out.glob(".making*"))
+
+
+def test_contact_sheet_takes_a_clip_shorter_than_a_second(tmp_path):
+    clip = tmp_path / "Scene 001.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=red:s=320x180:r=30:d=0.5", str(clip)], check=True)
+    pack.contact_sheet([(1, clip)], tmp_path / "Contact sheet.jpg")
+    with Image.open(tmp_path / "Contact sheet.jpg") as im:
+        r, g, b = im.getpixel((120, 90))
+    assert r > 180 and g < 60 and b < 60
