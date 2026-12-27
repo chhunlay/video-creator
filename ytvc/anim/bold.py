@@ -1,0 +1,733 @@
+"""The bold style: rich colours, layered hills that move at different speeds, light and shadow, and a cast of people
+in eight places by day, at sunset and at night. A story uses it with "style": "bold" in story.json."""
+import math
+import random
+
+import cairo
+
+from . import cast
+from . import draw as d
+from .cast import blob, d_mix, fill, limb, rgb, solid
+
+GROUND = 925                      # where people's feet are
+SCALE = 1.12                      # the size of the people in a story scene
+INDOORS = ("home", "shop", "office")
+
+# sky: top to horizon; hills: far to near, each a light band; path: the ground, top to bottom
+TIMES = {
+    "day": dict(sky=("#1f6fd0", "#3f9fe8", "#8fd3f2", "#ffe9bd"), orb="#fff3b0", orb_dark="#ffe27a", glow="#fff0a0",
+                cloud="#ffffff", far=("#6fb7d8", "#5aa3cc", "#4a8fbf"), mid=("#4cae9a", "#3b9a8b", "#2f867d"),
+                near=("#3f9a55", "#33864c", "#287243"), tree=("#1f6b4a", "#2f8f5a", "#63c274"),
+                path=("#f2b45c", "#e0964a", "#c97a40", "#a75f3a"), front=("#14533f", "#1b6a4b", "#268457"),
+                haze="#ffe9bd", wall=("#ffd9a0", "#f2b277", "#ffe9c4"), lit="#bfe9ff", edge="#0d2c4a", star=0),
+    "sunset": dict(sky=("#1a0f4f", "#4a1f86", "#c23a86", "#ffb066"), orb="#ffe6c4", orb_dark="#ffcfa6", glow="#ffb0a0",
+                   cloud="#ff9fa8", far=("#b23a8c", "#9c3189", "#872a85"), mid=("#6f2a94", "#5d2489", "#4c1e7c"),
+                   near=("#2f4aa8", "#28388f", "#231f73"), tree=("#1b2a78", "#2a5aa8", "#4f97c9"),
+                   path=("#e8743b", "#c9553f", "#9c3a52", "#6a2658"), front=("#160a3a", "#221052", "#31186b"),
+                   haze="#ff8a72", wall=("#b0528f", "#8a3f86", "#d9739a"), lit="#ffd15c", edge="#0f0529", star=.7),
+    "night": dict(sky=("#080a2b", "#141a55", "#2a3288", "#4f58b0"), orb="#f4f0ff", orb_dark="#d3d2f2", glow="#9fb0ff",
+                  cloud="#6f7fd0", far=("#2f3a92", "#283180", "#22296f"), mid=("#1f3f7e", "#1a346d", "#162a5c"),
+                  near=("#1b5570", "#17465f", "#13384f"), tree=("#0c2140", "#123a5c", "#256a80"),
+                  path=("#3f5f8f", "#334c7c", "#283a68", "#1d2a53"), front=("#050a22", "#091233", "#0f1c47"),
+                  haze="#5f74d8", wall=("#41417f", "#313068", "#5a5aa0"), lit="#ffd15c", edge="#03051a", star=1),
+}
+KIND_TIME = {"sky": ("countryside", "day"), "city": ("street", "sunset"), "night": ("countryside", "night")}
+
+
+# ------------------------------------------------------------------ pieces
+def _linear(c, y0, y1, *stops):
+    g = cairo.LinearGradient(0, y0, 0, y1)
+    for at, col, a in stops:
+        g.add_color_stop_rgba(at, *rgb(col), a)
+    c.set_source(g)
+
+
+def _glow(c, x, y, r, col, a):
+    g = cairo.RadialGradient(x, y, 0, x, y, r)
+    for at, k in ((0, 1), (.4, .35), (1, 0)):
+        g.add_color_stop_rgba(at, *rgb(col), a * k)
+    c.set_source(g)
+    c.arc(x, y, r, 0, 2 * math.pi)
+    c.fill()
+
+
+def _box(c, x, y, w, h, tones, split=.3, r=0):
+    """A box in light from the left: shadow side on the right."""
+    base, dark, lit = tones
+    d.rrect(c, x, y, w, h, r) if r else c.rectangle(x, y, w, h)
+    c.save()
+    c.clip()
+    c.rectangle(x, y, w, h)
+    fill(c, base)
+    c.rectangle(x + w * (1 - split), y, w * split + 1, h)
+    fill(c, dark)
+    c.rectangle(x, y, min(14, w * .1), h)
+    fill(c, lit)
+    c.restore()
+
+
+def _sky(c, t, look, cam=0.0, orb=(1400, 270, 110)):
+    s = look["sky"]
+    _linear(c, 0, 800, (0, s[0], 1), (.36, s[1], 1), (.74, s[2], 1), (1, s[3], 1))
+    c.paint()
+    if look["star"]:
+        rnd = random.Random(7)
+        for i in range(110):
+            x, y, r = (rnd.uniform(0, d.W) - cam * .02) % d.W, rnd.uniform(0, 520), rnd.uniform(1, 3.2)
+            d.circle(c, x, y, r)
+            fill(c, "#fff1dc", max(0, (1 - y / 560) * look["star"] * (.65 + .35 * math.sin(t * 2.4 + i))))
+    x, y, r = orb[0] - cam * .03, orb[1], orb[2]
+    _glow(c, x, y, r * 3.7, look["glow"], .55)
+    d.circle(c, x, y, r)
+    fill(c, look["orb"])
+    c.save()
+    d.circle(c, x, y, r)
+    c.clip()
+    d.circle(c, x - r * .38, y + r * .23, r * 1.08)
+    fill(c, look["orb_dark"])
+    if look["star"]:
+        for dx, dy, q in ((-.33, -.25, .18), (.22, .28, .25), (.4, -.37, .11), (-.12, .52, .10)):
+            d.circle(c, x + dx * r, y + dy * r, q * r)
+            fill(c, d_mix(look["orb_dark"], look["glow"], .45))
+    c.restore()
+    for i, (x, y, w, a) in enumerate(((300, 230, 300, .5), (900, 150, 220, .4), (1700, 400, 340, .5), (620, 400, 260, .45))):
+        x = (x - cam * .06 - t * (7 + 3 * i)) % (d.W + 600) - 300
+        for dx, dy, ww in ((0, 0, w), (50, -24, w * .55), (-30, 22, w * .7)):
+            d.rrect(c, x + dx - ww / 2, y + dy - 13, ww, 26, 13)
+            fill(c, look["cloud"], a * .7)
+
+
+def _ridge(c, y, seed, off, amp, cols, band):
+    """A range of hills with stepped bands of colour under its crest; returns its height at x."""
+    rnd = random.Random(seed)
+    a, b, e = ((rnd.uniform(.6, 1.4), rnd.uniform(0, 6.3)) for _ in range(3))
+
+    def crest(x):
+        x += off
+        return y + amp * (math.sin(x / 310 * a[0] + a[1]) + .5 * math.sin(x / 140 * b[0] + b[1])
+                          + .18 * math.sin(x / 52 * e[0] + e[1]))
+    for i, col in enumerate(cols):
+        c.move_to(-10, d.H + 10)
+        for x in range(-10, d.W + 20, 10):
+            c.line_to(x, crest(x + i * 26) + i * band + (6 * math.sin((x + off) / 70 + i * 2) if i else 0))
+        c.line_to(d.W + 10, d.H + 10)
+        c.close_path()
+        fill(c, col)
+    return crest
+
+
+def _pine(c, x, y, s, tones, t):
+    dark, mid, lit = tones
+    c.save()
+    c.translate(x, y)
+    c.rotate(.012 * math.sin(t * 1.4 + x * .01))
+    c.scale(s, s)
+    c.rectangle(-8, -40, 16, 44)
+    fill(c, d_mix(dark, "#2a1140", .5))
+    for i, w in enumerate((88, 70, 50)):
+        y0, y1 = -28 - i * 62, -150 - i * 66
+        c.move_to(-w, y0)
+        c.curve_to(-w * .5, y0 - 20, -14, y1 + 30, 0, y1)
+        c.curve_to(14, y1 + 30, w * .5, y0 - 20, w, y0)
+        c.curve_to(w * .4, y0 + 16, -w * .4, y0 + 16, -w, y0)
+        fill(c, mid)
+        c.move_to(0, y1)
+        c.curve_to(14, y1 + 30, w * .5, y0 - 20, w, y0)
+        c.curve_to(w * .6, y0 + 10, w * .2, y0 + 12, w * .1, y0 + 11)
+        c.curve_to(w * .3, y0 - 30, 6, y1 + 40, 0, y1)
+        fill(c, lit)
+        c.move_to(-w, y0)
+        c.curve_to(-w * .4, y0 + 16, w * .1, y0 + 13, w * .1, y0 + 11)
+        c.curve_to(-w * .2, y0 - 4, -w * .6, y0 - 8, -w, y0)
+        fill(c, dark)
+    c.restore()
+
+
+def _bush(c, x, y, s, tones):
+    for dx, r, col in ((-34, 34, 0), (30, 38, 0), (0, 48, 1), (18, 30, 2)):
+        d.circle(c, x + dx * s, y - r * .55 * s, r * s)
+        fill(c, tones[col])
+
+
+def _repeat(cam, gap, speed=1.0, around=2):
+    """(index, x) of things that repeat every `gap` pixels as the camera moves; an index always looks the same."""
+    first = int(cam * speed // gap)
+    for k in range(first - around, first + int(d.W / gap) + around + 1):
+        yield k, k * gap - cam * speed
+
+
+def _path(c, look, cam, y=905, pebbles=True):
+    _ridge(c, y, 3, cam, 7, look["path"], 44)
+    if pebbles:
+        for k, x in _repeat(cam, 170):
+            rnd = random.Random(k * 7 + 1)
+            x += rnd.uniform(-50, 50)
+            c.save()
+            c.translate(x, rnd.uniform(985, 1050))
+            c.scale(1, .42)
+            d.circle(c, 0, 0, rnd.uniform(16, 38))
+            c.restore()
+            fill(c, look["path"][3], .7)
+
+
+def _sparks(c, t, cam, look):
+    """Fireflies at night, dust in the light by day."""
+    for i in range(22):
+        rnd = random.Random(i + 50)
+        x = (rnd.uniform(0, d.W) - cam * rnd.uniform(.5, 1.2) + 20 * math.sin(t + i)) % d.W
+        y, a = rnd.uniform(600, 1000) + 14 * math.sin(t * 1.6 + i), .5 + .5 * math.sin(t * 3 + i * 2)
+        if look["star"]:
+            _glow(c, x, y, 20, "#fff0a8", .5 * a)
+        d.circle(c, x, y, 2.6)
+        fill(c, "#fff7cf", a * (1 if look["star"] else .5))
+
+
+def _edges(c, look):
+    """Darker corners pull the eye to the middle."""
+    g = cairo.RadialGradient(d.W / 2, d.H * .48, 600, d.W / 2, d.H * .48, 1260)
+    g.add_color_stop_rgba(0, *rgb(look["edge"]), 0)
+    g.add_color_stop_rgba(1, *rgb(look["edge"]), .5 if look["star"] else .22)
+    c.set_source(g)
+    c.paint()
+
+
+def _window_light(c, x, y, w, h, look, on=True):
+    c.rectangle(x - 6, y - 6, w + 12, h + 12)
+    fill(c, look["edge"], .75)
+    c.rectangle(x, y, w, h)
+    fill(c, look["lit"] if on else d_mix(look["wall"][1], look["edge"], .45))
+    if on:
+        c.rectangle(x, y, w, h * .3)
+        fill(c, "#ffffff", .35)
+
+
+def _room(c, look, wall):
+    """The back wall and floor of an indoor place, with a skirting board."""
+    base, dark, lit = wall
+    _linear(c, 0, 860, (0, dark, 1), (.6, base, 1), (1, lit, 1))
+    c.paint()
+    floor = d_mix("#8a4b3a", look["edge"], .15 + .35 * look["star"])
+    c.rectangle(0, 850, d.W, 230)
+    fill(c, floor)
+    for i, y in enumerate((905, 965, 1030)):
+        c.rectangle(0, y, d.W, 4)
+        fill(c, d_mix(floor, "#000000", .25))
+        for x in range((i * 170) % 340, d.W, 340):
+            c.rectangle(x, y - 60, 4, 60)
+            fill(c, d_mix(floor, "#000000", .18))
+    c.rectangle(0, 836, d.W, 22)
+    fill(c, d_mix(lit, "#ffffff", .3))
+
+
+def _view(c, t, look, x, y, w, h):
+    """A window with the outside world in it."""
+    d.rrect(c, x - 18, y - 18, w + 36, h + 36, 10)
+    fill(c, "#fff0d8")
+    c.save()
+    c.rectangle(x, y, w, h)
+    c.clip()
+    c.translate(x, y)
+    k = max(w / 1000, h / 760)
+    c.scale(k, k)
+    c.translate(-480, -60)
+    _sky(c, t, look, orb=(900, 260, 80))
+    _ridge(c, 640, 5, 200, 40, look["mid"], 40)
+    crest = _ridge(c, 740, 9, 100, 26, look["near"], 34)
+    for tx in (560, 1120, 1330):
+        _pine(c, tx, crest(tx) + 20, .9, look["tree"], t)
+    c.restore()
+    for bx, by, bw, bh in ((x + w / 2 - 6, y, 12, h), (x, y + h / 2 - 6, w, 12)):
+        c.rectangle(bx, by, bw, bh)
+        fill(c, "#fff0d8")
+    c.rectangle(x - 34, y + h + 14, w + 68, 20)
+    fill(c, "#f2cfa0")
+
+
+def _plant(c, x, y, s, t):
+    c.save()
+    c.translate(x, y)
+    c.scale(s, s)
+    for i, a in enumerate((-.8, -.4, 0, .42, .82)):
+        c.save()
+        c.translate(0, -70)
+        c.rotate(a + .03 * math.sin(t * 1.3 + i))
+        blob(c, [(-16, 0), (-34, -80), (0, -170), (34, -80), (16, 0)])
+        fill(c, ("#1f6b5a", "#2f8f6a", "#49b98a")[i % 3])
+        c.restore()
+    solid(c, [(-48, -84), (48, -84), (40, 6), (-40, 6)], ("#e4572e", "#e4572e", "#ff9558"), [(-90, 0)], [(20, -40)])
+    c.restore()
+
+
+# ------------------------------------------------------------------ places: draw(c, t, look, cam)
+def countryside(c, t, look, cam):
+    _sky(c, t, look, cam)
+    _ridge(c, 600, 1, cam * .08, 46, look["far"], 42)
+    _ridge(c, 690, 5, cam * .18, 40, look["mid"], 40)
+    _linear(c, 600, 820, (0, look["haze"], 0), (1, look["haze"], .3))
+    c.rectangle(0, 600, d.W, 220)
+    c.fill()
+    crest = _ridge(c, 770, 9, cam * .40, 28, look["near"], 34)
+    for k, x in _repeat(cam, 290, .40):
+        rnd = random.Random(k)
+        x += rnd.uniform(-60, 60)
+        _pine(c, x, crest(x) + 26, rnd.uniform(.75, 1.15), look["tree"], t)
+    _path(c, look, cam)
+    for k, x in _repeat(cam, 380):
+        rnd = random.Random(k * 11 + 2)
+        _bush(c, x + rnd.uniform(-90, 90), 925, rnd.uniform(.6, .95), look["tree"])
+
+
+def street(c, t, look, cam):
+    _sky(c, t, look, cam)
+    for speed, gap, tones, base in ((.12, 150, look["far"], 760), (.26, 190, look["mid"], 820)):
+        for k, x in _repeat(cam, gap, speed):
+            rnd = random.Random(k * 31 + gap)
+            h, w = rnd.uniform(190, 430), gap * rnd.uniform(.72, .98)
+            _box(c, x, base - h, w, h + 200, (tones[0], tones[2], d_mix(tones[0], "#ffffff", .15)))
+            for wy in range(int(base - h) + 26, base - 30, 46):
+                for wx in range(3):
+                    if rnd.random() < .45:
+                        c.rectangle(x + 20 + wx * w * .27, wy, w * .14, 20)
+                        fill(c, look["lit"], .75 if look["star"] else .5)
+    fronts = (("#e4572e", "#b23a48", "#ff8a5c"), ("#2f8f8a", "#1f6b70", "#5fc9b0"), ("#f2a93b", "#d47a2c", "#ffd27a"),
+              ("#7a4fb0", "#573285", "#a57ad6"))
+    dim = .30 * look["star"]
+    for k, x in _repeat(cam, 430):
+        rnd = random.Random(k * 17 + 3)
+        tones = tuple(d_mix(v, look["sky"][0], dim) for v in fronts[k % 4])
+        h = rnd.uniform(400, 520)
+        _box(c, x, 900 - h, 400, h, tones, .22)
+        c.rectangle(x - 12, 900 - h - 22, 424, 34)
+        fill(c, d_mix(tones[1], "#000000", .2))
+        for j in range(3):
+            _window_light(c, x + 42 + j * 118, 900 - h + 62, 70, 92, look, rnd.random() < .7)
+        for j in range(8):                                                 # striped awning over the shop window
+            c.rectangle(x + 34 + j * 26, 668, 26, 46)
+            fill(c, "#fff0d8" if j % 2 else tones[1])
+        _window_light(c, x + 40, 720, 196, 130, look)
+        d.rrect(c, x + 276, 700, 84, 200, 10)
+        fill(c, d_mix(tones[1], "#000000", .3))
+        d.circle(c, x + 345, 806, 6)
+        fill(c, "#ffd27a")
+    c.rectangle(0, 896, d.W, 190)
+    fill(c, look["path"][1])
+    c.rectangle(0, 896, d.W, 14)
+    fill(c, d_mix(look["path"][0], "#ffffff", .25))
+    c.rectangle(0, 1000, d.W, 90)
+    fill(c, look["path"][3])
+    for k, x in _repeat(cam, 300):
+        c.rectangle(x, 1034, 150, 12)
+        fill(c, "#ffe9c4", .7)
+    for k, x in _repeat(cam, 860):
+        x += 415
+        limb(c, [(x, 960), (x, 520)], 14, look["edge"])
+        limb(c, [(x, 520), (x + 60, 500)], 10, look["edge"])
+        d.rrect(c, x + 34, 496, 64, 26, 10)
+        fill(c, look["edge"])
+        if look["star"]:
+            _glow(c, x + 66, 530, 210, "#ffd98a", .5)
+        d.rrect(c, x + 42, 518, 48, 14, 7)
+        fill(c, "#fff3b8")
+
+
+def home(c, t, look, cam):
+    _room(c, look, look["wall"])
+    _view(c, t, look, 210, 210, 430, 340)
+    d.rrect(c, 1230, 210, 250, 190, 8)
+    fill(c, "#7a4e35")
+    c.save()
+    c.rectangle(1246, 226, 218, 158)
+    c.clip()
+    c.rectangle(1246, 226, 218, 158)
+    fill(c, "#ffd27a")
+    blob(c, [(1220, 400), (1270, 300), (1340, 350), (1410, 280), (1500, 400)])
+    fill(c, "#2f8f8a")
+    d.circle(c, 1420, 266, 20)
+    fill(c, "#e4572e")
+    c.restore()
+    c.save()                                                                # rug
+    c.translate(960, 985)
+    c.scale(1, .13)
+    d.circle(c, 0, 0, 660)
+    c.restore()
+    fill(c, "#a5325f")
+    c.save()
+    c.translate(960, 985)
+    c.scale(1, .13)
+    d.circle(c, 0, 0, 560)
+    c.restore()
+    fill(c, "#f2a93b", .55)
+    tones = ("#2f6f8f", "#23536f", "#5aa3c0")                               # sofa
+    solid(c, [(790, 640), (1170, 640), (1190, 860), (770, 860)], tones, [(800, 700)], [(1120, 700)])
+    for x in (740, 1130):
+        _box(c, x, 720, 90, 170, tones, .3, 34)
+    _box(c, 815, 770, 330, 100, (tones[2], tones[0], "#8fd0e0"), .3, 22)
+    limb(c, [(1650, 880), (1650, 470)], 12, "#4a2a45")                      # lamp
+    c.save()
+    c.translate(1650, 884)
+    c.scale(1, .25)
+    d.circle(c, 0, 0, 62)
+    c.restore()
+    fill(c, "#4a2a45")
+    _glow(c, 1650, 450, 430, "#ffd98a", .30 + .35 * look["star"])
+    d.poly(c, [(1590, 380), (1710, 380), (1750, 500), (1550, 500)])
+    fill(c, "#ffe9a8")
+    d.poly(c, [(1680, 380), (1710, 380), (1750, 500), (1700, 500)])
+    fill(c, "#ffc75f")
+    _plant(c, 110, 900, 1.25, t)
+
+
+def shop(c, t, look, cam):
+    _room(c, look, tuple(d_mix(a, b, .35) for a, b in zip(look["wall"], ("#2f8f8a", "#1f6b70", "#8fe0c0"))))
+    goods = ("#e4572e", "#ffd27a", "#3f7be0", "#5fd6a8", "#e0608a", "#fff0d8", "#7a4fb0")
+    for row, y in enumerate((330, 500, 670)):
+        rnd = random.Random(row + 4)
+        x = 120
+        while x < d.W - 170:
+            w, h = rnd.uniform(38, 74), rnd.uniform(58, 118)
+            col = rnd.choice(goods)
+            if rnd.random() < .35:
+                d.rrect(c, x + w * .3, y - h - 14, w * .4, 30, 6)
+                fill(c, d_mix(col, "#000000", .25))
+            _box(c, x, y - h, w, h, (col, d_mix(col, "#2a0f3d", .3), d_mix(col, "#ffffff", .4)), .3, 9)
+            x += w + rnd.uniform(8, 30)
+        c.rectangle(80, y, d.W - 160, 18)
+        fill(c, "#8a4b3a")
+        c.rectangle(80, y + 18, d.W - 160, 10)
+        fill(c, "#000000", .2)
+    for x in range(200, d.W, 380):                                          # lamps
+        limb(c, [(x, 0), (x, 90)], 5, look["edge"])
+        _glow(c, x, 130, 250, "#ffe9a8", .22 + .25 * look["star"])
+        blob(c, [(x - 52, 128), (x - 26, 78), (x + 26, 78), (x + 52, 128)])
+        fill(c, "#e4572e")
+        d.circle(c, x, 122, 14)
+        fill(c, "#fff3b8")
+
+
+def shop_counter(c):
+    """Stands in front of the people behind it, so it is drawn after them."""
+    _box(c, 1130, 760, 640, 230, ("#c9553f", "#9c3a52", "#ff8a5c"), .2, 12)
+    d.rrect(c, 1100, 738, 700, 34, 12)
+    fill(c, "#fff0d8")
+    _box(c, 1570, 640, 130, 100, ("#4a2482", "#35186a", "#7a4fb0"), .3, 12)
+    d.rrect(c, 1588, 656, 74, 34, 6)
+    fill(c, "#8fe0c0")
+
+
+def office(c, t, look, cam):
+    _room(c, look, tuple(d_mix(a, b, .4) for a, b in zip(look["wall"], ("#6f8fd6", "#4f68b0", "#b8ccff"))))
+    x, y, w, h = 180, 170, 1080, 410
+    c.rectangle(x - 16, y - 16, w + 32, h + 32)
+    fill(c, "#e9f0ff")
+    c.save()
+    c.rectangle(x, y, w, h)
+    c.clip()
+    _sky(c, t, look, orb=(1040, 290, 70))
+    for gap, tones, base, seed in ((90, look["far"], 520, 3), (130, look["mid"], 600, 8)):
+        rnd = random.Random(seed)
+        for bx in range(x - 20, x + w, gap):
+            bh = rnd.uniform(90, 300)
+            _box(c, bx, base - bh, gap * .86, bh + 60, (tones[0], tones[2], d_mix(tones[0], "#ffffff", .2)))
+            for wy in range(int(base - bh) + 16, base, 30):
+                if rnd.random() < .6:
+                    c.rectangle(bx + 14, wy, gap * .4, 11)
+                    fill(c, look["lit"], .7)
+    c.restore()
+    for i in range(1, 4):
+        c.rectangle(x + w * i / 4 - 5, y, 10, h)
+        fill(c, "#e9f0ff")
+    d.circle(c, 1500, 290, 78)
+    fill(c, "#fff0d8")
+    d.circle(c, 1500, 290, 72)
+    d.stroke(c, rgb("#4a2482"), 12)
+    for a, ln in ((t * .1, 50), (t * .1 / 12 + 2, 34)):
+        limb(c, [(1500, 290), (1500 + ln * math.sin(a), 290 - ln * math.cos(a))], 7, "#4a2482")
+    _plant(c, 1800, 900, 1.35, t)
+    d.rrect(c, 700, 712, 520, 26, 8)                                       # desk with a laptop
+    fill(c, "#f2b277")
+    for lx in (726, 1176):
+        c.rectangle(lx, 738, 18, 150)
+        fill(c, "#8a4b3a")
+    d.rrect(c, 868, 588, 190, 124, 10)
+    fill(c, "#2a1a55")
+    d.rrect(c, 878, 598, 170, 102, 5)
+    fill(c, "#8fd3f2")
+    for i in range(3):
+        c.rectangle(894, 616 + i * 24, (120, 90, 134)[i], 10)
+        fill(c, "#ffffff", .85)
+
+
+def ocean(c, t, look, cam):
+    _sky(c, t, look, cam, orb=(985, 300, 120))
+    sea = {0: ("#2f9fc9", "#2585b8", "#1c6ca3", "#155688"), .7: ("#c4508f", "#7a3a9a", "#4a2c8f", "#2f2378"),
+           1: ("#24458f", "#1c377a", "#152a65", "#0f1f52")}[look["star"]]
+    for i, col in enumerate(sea):
+        y = 560 + i * 80
+        c.move_to(-10, d.H)
+        for x in range(-10, d.W + 20, 12):
+            c.line_to(x, y + (5 + 3 * i) * math.sin((x + cam * (.2 + .15 * i)) / (70 + 22 * i) + t * (1.1 + .25 * i) + i * 2))
+        c.line_to(d.W + 10, d.H)
+        c.close_path()
+        fill(c, col)
+    for i in range(16):                                                     # light on the water
+        rnd = random.Random(i)
+        w = rnd.uniform(40, 150)
+        d.rrect(c, 945 + rnd.uniform(-90, 90) - w / 2 + 10 * math.sin(t * 2 + i), 585 + i * 17, w, 7, 3)
+        fill(c, look["orb"], .35 + .3 * math.sin(t * 2.5 + i))
+    c.save()                                                                # a sailing boat far out
+    c.translate(470 - cam * .1, 596 + 5 * math.sin(t * 1.2))
+    c.rotate(.03 * math.sin(t * 1.2 + 1))
+    d.poly(c, [(-6, -20), (-6, -170), (-96, -20)])
+    fill(c, "#ffe9c4")
+    d.poly(c, [(6, -20), (6, -150), (76, -20)])
+    fill(c, "#ffb489")
+    blob(c, [(-120, -14), (110, -14), (70, 34), (-80, 34)])
+    fill(c, "#8a2f4d")
+    c.restore()
+    c.rectangle(0, 892, d.W, 200)                                           # the pier
+    fill(c, d_mix("#a8623f", look["sky"][0], .35 * look["star"]))
+    c.rectangle(0, 892, d.W, 14)
+    fill(c, d_mix("#e39a62", look["sky"][1], .25 * look["star"]))
+    for k, x in _repeat(cam, 120):
+        c.rectangle(x, 906, 5, 180)
+        fill(c, "#2a0f3d", .35)
+    for k, x in _repeat(cam, 480):
+        _box(c, x + 60, 800, 40, 130, ("#7a4236", "#572c34", "#b0684a"), .3, 8)
+
+
+def seabed(c, t, look, cam):
+    deep = {0: ("#1f8fc0", "#12629a", "#0b3f74"), .7: ("#3b4fb0", "#2a2f86", "#1a1a5c"),
+            1: ("#14306a", "#0d2050", "#081338")}[look["star"]]
+    _linear(c, 0, d.H, (0, deep[0], 1), (.5, deep[1], 1), (1, deep[2], 1))
+    c.paint()
+    for i in range(5):                                                      # rays from the surface
+        x = 160 + i * 380 + 50 * math.sin(t * .4 + i)
+        d.poly(c, [(x, -10), (x + 110, -10), (x - 130, 900), (x - 380, 900)])
+        fill(c, "#bff0ff", .05 + .02 * math.sin(t * .8 + i))
+    _ridge(c, 760, 4, cam * .2, 50, tuple(d_mix(deep[1], v, .3) for v in ("#5a7fd0", "#4a5fb0", "#3a4a90")), 40)
+    _ridge(c, 890, 6, cam, 12, tuple(d_mix(v, deep[2], .25 + .3 * look["star"])
+                                     for v in ("#e0a86a", "#c98a5a", "#a86c52", "#84504a")), 46)
+    corals = (("#ff6f61", "#ffa07a"), ("#e0608a", "#ff9fc0"), ("#ffb03a", "#ffd77a"))
+    for k, x in _repeat(cam, 310):
+        rnd = random.Random(k * 5 + 1)
+        x, (base, lit) = x + rnd.uniform(-80, 80), rnd.choice(corals)
+        for j in range(5):
+            a = (j - 2) * .34 + .05 * math.sin(t * 1.4 + j + k)
+            ln = rnd.uniform(70, 150)
+            tip = (x + ln * math.sin(a), 910 - ln * math.cos(a))
+            limb(c, [(x, 930), tip], 22, base)
+            d.circle(c, *tip, 13)
+            fill(c, lit)
+    pts = [(x, 962 + 16 * math.sin((x + cam) / 190)) for x in range(-20, d.W + 40, 20)]    # the cable
+    limb(c, [(x, y + 14) for x, y in pts], 30, "#081338")
+    limb(c, pts, 30, "#2a1a55")
+    limb(c, [(x, y - 8) for x, y in pts], 7, "#8f7fe0")
+    for i in range(4):                                                      # messages running through it
+        x = (t * 520 + i * 560) % (d.W + 240) - 120
+        y = 962 + 16 * math.sin((x + cam) / 190)
+        _glow(c, x, y, 70, "#7ff5ff", .8)
+        d.circle(c, x, y, 9)
+        fill(c, "#ffffff")
+    for i in range(9):                                                      # fish
+        rnd = random.Random(i + 20)
+        way = 1 if i % 2 else -1
+        x = (rnd.uniform(0, d.W + 400) + way * t * rnd.uniform(40, 95) - cam * .4) % (d.W + 400) - 200
+        base, lit = rnd.choice(corals)
+        c.save()
+        c.translate(x, rnd.uniform(180, 720) + 14 * math.sin(t * 1.5 + i))
+        s = rnd.uniform(.6, 1.2)
+        c.scale(way * s, s)
+        wag = 8 * math.sin(t * 9 + i)
+        d.poly(c, [(-34, 0), (-66, -24 + wag), (-66, 24 + wag)])
+        fill(c, base)
+        solid(c, [(-46, 0), (-10, -34), (46, -16), (52, 6), (-6, 32)], (base, base, lit), [(-90, 0)], [(6, 0)])
+        d.circle(c, 28, -6, 5)
+        fill(c, "#1f0c30")
+        c.restore()
+    for i in range(18):
+        rnd = random.Random(i + 80)
+        d.circle(c, rnd.uniform(0, d.W) + 10 * math.sin(t * 2 + i), (rnd.uniform(0, 900) - t * rnd.uniform(40, 90)) % 900,
+                 rnd.uniform(4, 13))
+        d.stroke(c, rgb("#d8fbff"), 2.5, .55)
+
+
+def space(c, t, look, cam):
+    sky = {0: ("#1b2a6e", "#31419a", "#4f62c0"), .7: ("#1a0b45", "#46207f", "#9c3a8f"),
+           1: ("#05061c", "#0d1140", "#1d2468")}[look["star"]]
+    _linear(c, 0, 900, (0, sky[0], 1), (.6, sky[1], 1), (1, sky[2], 1))
+    c.paint()
+    for x, y, r, col in ((500, 300, 560, "#e0608a"), (1300, 520, 620, "#3f7be0")):
+        _glow(c, x, y, r, col, .28)
+    rnd = random.Random(12)
+    for i in range(190):
+        x, y, r = (rnd.uniform(0, d.W) - cam * .02) % d.W, rnd.uniform(0, 860), rnd.uniform(.8, 3.4)
+        d.circle(c, x, y, r)
+        fill(c, "#ffffff", .45 + .45 * math.sin(t * rnd.uniform(1, 3) + i))
+    x, y, r = 1390, 330, 190                                                # the Earth
+    _glow(c, x, y, r * 2, "#7fc4ff", .5)
+    c.save()
+    d.circle(c, x, y, r)
+    c.clip()
+    c.rectangle(x - r, y - r, 2 * r, 2 * r)
+    fill(c, "#2f7fe0")
+    turn = t * 9
+    for dx, dy, s in ((-150, -70, 1.1), (60, 30, 1.3), (260, -90, 1), (-320, 60, 1.2)):
+        X = x + (dx + turn + 420) % 840 - 420
+        blob(c, [(X - 70 * s, y + dy - 20), (X - 10, y + dy - 66 * s), (X + 74 * s, y + dy - 24), (X + 40, y + dy + 60 * s),
+                 (X - 40 * s, y + dy + 40)])
+        fill(c, "#4cc07f")
+    for dy, w in ((-96, 150), (20, 210), (104, 130)):
+        d.rrect(c, x - 60 - w / 2 + turn * .6, y + dy, w, 20, 10)
+        fill(c, "#ffffff", .75)
+    c.arc(x, y, r, 0, 2 * math.pi)
+    c.arc_negative(x - 70, y - 40, r * 1.12, 2 * math.pi, 0)
+    c.set_fill_rule(cairo.FILL_RULE_EVEN_ODD)
+    fill(c, "#0b1340", .5)
+    c.set_fill_rule(cairo.FILL_RULE_WINDING)
+    c.restore()
+    grey = tuple(d_mix(v, sky[1], .25) for v in ("#c9c6e6", "#a9a5d0", "#8a86b8", "#6b679c"))
+    _ridge(c, 790, 14, cam * .3, 34, grey[1:], 36)
+    _ridge(c, 896, 3, cam, 8, grey, 44)
+    for k, x in _repeat(cam, 330):
+        rnd = random.Random(k * 3 + 9)
+        r = rnd.uniform(40, 95)
+        c.save()
+        c.translate(x + rnd.uniform(-80, 80), rnd.uniform(985, 1050))
+        c.scale(1, .3)
+        d.circle(c, 0, 0, r)
+        fill(c, grey[3])
+        d.circle(c, 0, 10, r * .82)
+        fill(c, grey[2])
+        c.restore()
+
+
+PLACES = {"home": home, "street": street, "shop": shop, "office": office, "countryside": countryside, "ocean": ocean,
+          "seabed": seabed, "space": space}
+FOOT = {"home": "#4a2838", "shop": "#4a2838", "office": "#4a2838"}      # below the frame in a Short; others: the look
+
+
+def _abstract(c, t):
+    """The calm backdrop of charts and icons: deep indigo with slow shapes, so white text and discs stand out."""
+    _linear(c, 0, d.H, (0, "#1c1458", 1), (.55, "#3a1f7e", 1), (1, "#6a2a8c", 1))
+    c.paint()
+    for i, (x, y, r, col) in enumerate(((260, 190, 330, "#5a3fc0"), (1690, 300, 390, "#a5328f"), (980, 1060, 560, "#2f4aa8"),
+                                        (1480, 980, 260, "#e0608a"), (420, 900, 240, "#1f8f9a"))):
+        x, y = x + 26 * math.sin(t * .3 + i), y + 20 * math.cos(t * .25 + i)
+        for k, a in ((1, .16), (.74, .16), (.48, .16)):
+            d.circle(c, x, y, r * k)
+            fill(c, col, a)
+    for i in range(40):
+        rnd = random.Random(i + 5)
+        d.circle(c, rnd.uniform(0, d.W), (rnd.uniform(0, d.H) - t * rnd.uniform(6, 20)) % d.H, rnd.uniform(1.2, 3.4))
+        fill(c, "#ffd8f0", .3 + .25 * math.sin(t * 2 + i))
+
+
+# ------------------------------------------------------------------ what the scene types use
+def background(c, t, kind):
+    """The bold version of a scene's "bg"."""
+    if kind == "plain":
+        _abstract(c, t)
+        _edges(c, TIMES["sunset"])
+        return
+    place, time = KIND_TIME[kind]
+    PLACES[place](c, t, TIMES[time], t * 14)
+    _sparks(c, t, t * 14, TIMES[time])
+    _edges(c, TIMES[time])
+
+
+def setting(spec):
+    """(place, time) of a scene's backdrop; place is None for the calm chart backdrop."""
+    if spec["type"] == "story":
+        return spec["place"], spec.get("time", "sunset")
+    return KIND_TIME.get(spec["_kind"], (None, "sunset"))
+
+
+def ground(spec):
+    """(y of the ground, its colour at the bottom of the frame) for a tall Short; (None, None) for the chart backdrop."""
+    place, time = setting(spec)
+    if place is None:
+        return None, None
+    return GROUND, rgb(FOOT.get(place, TIMES[time]["path"][3]))
+
+
+def _spots(n):
+    return {0: [], 1: [860], 2: [600, 1290], 3: [430, 960, 1500]}[n]
+
+
+def _facing_left(member, i, n):
+    return member.get("face", "left" if n > 1 and i == n - 1 else "right") == "left"
+
+
+def camera(spec, t):
+    """How far the camera has moved: it follows the cast when they all walk through an outdoor place."""
+    people = spec.get("cast", [])
+    walking = people and all(m.get("do") == "walk" for m in people) and len({_facing_left(m, 0, 1) for m in people}) == 1
+    if walking and spec["place"] not in INDOORS:
+        return t * cast.WALK_SPEED * SCALE * (-1 if _facing_left(people[0], 0, 1) else 1)
+    return None
+
+
+def backdrop(c, t, spec):
+    """Paints the place of a "story" scene."""
+    look, cam = TIMES[spec.get("time", "sunset")], camera(spec, t)
+    PLACES[spec["place"]](c, t, look, 4000 + (cam if cam is not None else t * 10 * (spec["place"] not in INDOORS)))
+
+
+def people(c, t, dur, spec, reveals):
+    """The cast of a "story" scene, their speech bubbles and what stands in front of them."""
+    crew, look, cam = spec.get("cast", []), TIMES[spec.get("time", "sunset")], camera(spec, t)
+    times = iter(reveals)
+    bubbles = []
+    arrive = min(2.4, dur * .45)
+    for i, (m, x) in enumerate(zip(crew, _spots(len(crew)))):
+        left = _facing_left(m, 0, 1) if cam is not None else _facing_left(m, i, len(crew))
+        do, at = m.get("do", "stand"), next(times) if m.get("say") else None
+        if do == "walk" and cam is None:                                   # walks in, then stops at the spot
+            size = SCALE * cast.PEOPLE[m["who"]]["size"]
+            x += (1 if left else -1) * cast.WALK_SPEED * size * max(0, arrive - t)
+            do = "walk" if t < arrive else "stand"
+        speaking = at is not None and at <= t < at + .4 + .06 * len(m["say"])
+        cast.character(c, x, GROUND, SCALE, m["who"], t + i * .9, do, m.get("mood", "happy"), m.get("holds"), left, speaking)
+        if at is not None and t >= at:
+            bubbles.append((m, x, d.pop(d.win(t, at, .4))))
+    if spec["place"] == "shop":
+        shop_counter(c)
+    if spec["place"] == "countryside":
+        for k, x in _repeat(4000 + (cam or t * 10), 560, 1.5):
+            rnd = random.Random(k * 13 + 5)
+            _bush(c, x + rnd.uniform(-90, 90), 1155, rnd.uniform(1.7, 2.4), look["front"])
+    if spec["place"] not in INDOORS + ("seabed", "space"):
+        _sparks(c, t, cam or 0, look)
+    _edges(c, look)
+    for m, x, k in bubbles:
+        _bubble(c, m, x, k, len(crew))
+
+
+def _bubble(c, m, x, k, n):
+    size, wrapped = 50, d.wrap(m["say"], 50, 620 if n < 3 else 440)
+    while len(wrapped) > 3 and size > 30:
+        size -= 4
+        wrapped = d.wrap(m["say"], size, 620 if n < 3 else 440)
+    p = cast.PEOPLE[m["who"]]
+    top = GROUND - cast.HEIGHT * SCALE * p["size"] * (1.04 if m["who"] == "elder" else 1) + (
+        62 * SCALE * p["size"] if m.get("do") == "sit" else 0)
+    w = max(d.text_width(s, size) for s in wrapped) + 90
+    h = len(wrapped) * size * 1.25 + 60
+    bx = min(max(x - w / 2, 50), d.W - 50 - w)
+    by = max(top - h - 60, 60)
+    d.bubble(c, bx, by, w, h, (x + 20, min(top - 6, by + h + 60)), k)
+    c.save()
+    c.translate(bx + w / 2, by + h / 2)
+    c.scale(k, k)
+    for j, line in enumerate(wrapped):
+        d.text(c, line, 0, (j - (len(wrapped) - 1) / 2) * size * 1.25, size)
+    c.restore()
+
+
+def walkers(c, t):
+    """People crossing in front of a "place" scene."""
+    for i, (who, way, s) in enumerate((("woman", 1, .60), ("elder", -1, .56), ("child", 1, .62))):
+        span = d.W + 400
+        v = cast.WALK_SPEED * s * cast.PEOPLE[who]["size"]
+        x = (300 + i * 760 + way * t * v) % span - 200
+        cast.character(c, x, 1010 - i * 8, s, who, t + i, "walk", left=way < 0)
