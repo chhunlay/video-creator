@@ -5,11 +5,12 @@ import cairo
 
 from . import draw as d
 from . import parts
-from .cast import PALE, PEOPLE, blob, d_mix, fill, rgb
+from .cast import FURS, NEANDERTHALS, PALE, PEOPLE, blob, d_mix, fill, limb, rgb
 
 INK, MOUTH = "#1b0b33", "#6b1f3a"
 SHIRT = {"man": "#fff0d8", "woman": "#fff0d8", "child": "#ffffff", "elder": "#ffb03a", "teen": "#ffffff", "host": "#ffffff",
-         "scientist": "#8fc0ee", "scholar": "#fff0d8", "lady": "#fff0d8"}
+         "scientist": "#8fc0ee", "scholar": "#fff0d8", "lady": "#fff0d8", "neanderthal": "#fff0d8",
+         "neanderthalwoman": "#fff0d8"}
 TIE = {"host": "#e23d52", "scientist": "#3a3560"}
 # mood: (inner end of the brow, outer end, height of the brows, bend of the mouth, its half width)
 MOODS = {"calm": (0, 0, -54, 3, 22), "happy": (-4, 2, -58, 20, 30), "sad": (-13, 9, -56, -12, 22),
@@ -204,6 +205,10 @@ def _hair_top(c, who, hair, in_bed):
         c.move_to(0, -150)
         c.line_to(0, -112)
         d.stroke(c, rgb(d_mix(hair[0], "#000000", .3)), 5)
+    if who in NEANDERTHALS or (who == "elder" and in_bed):     # long and wild
+        blob(c, [(-150, 60), (-146, -110), (-70, -186), (40, -190), (140, -120), (152, 60), (116, 40), (104, -60), (30, -104), (-60, -96), (-112, -40), (-118, 40)])
+        across(c, -130, 140, (0, hair[0]), (.5, hair[0]), (1, hair[1]))
+        c.fill()
     if who == "elder" and not in_bed:                           # the hat
         blob(c, [(-104, -96), (-92, -206), (0, -222), (92, -206), (104, -96), (0, -84)])
         across(c, -110, 110, (0, "#7b2d6b"), (.4, "#a63d78"), (1, "#e0608a"))
@@ -285,6 +290,17 @@ def head(c, x, y, s, who, mood="calm", tired=0, look=(0, 0), closed=0.0, tilt=0.
         blob(c, [(-126, 30), (-96, 62), (0, 58), (96, 62), (126, 30), (104, 150), (0, 214), (-104, 150)])
         across(c, -120, 120, (0, hair[1]), (.4, hair[0]), (1, hair[0]))
         c.fill()
+    if who in NEANDERTHALS:                                     # a heavy brow and a broad nose
+        blob(c, [(-104, -58), (0, -46), (104, -58), (100, -26), (0, -20), (-100, -26)])
+        fill(c, d_mix(base, dark, .55))
+        limb(c, [(-88, -46), (-22, -36)], 15, hair[0])
+        limb(c, [(22, -36), (88, -46)], 15, hair[0])
+        blob(c, [(-24, 4), (24, 4), (44, 46), (0, 64), (-44, 46)])
+        fill(c, d_mix(base, dark, .35))
+    if who == "neanderthal":                                    # a beard
+        blob(c, [(-128, 20), (-92, 76), (0, 62), (92, 76), (128, 20), (112, 136), (0, 194), (-112, 136)])
+        across(c, -120, 120, (0, hair[0]), (.6, hair[0]), (1, hair[1]))
+        c.fill()
     if who == "scholar":                                        # a short beard
         blob(c, [(-128, 24), (-88, 66), (0, 60), (88, 66), (128, 24), (108, 130), (0, 178), (-108, 130)])
         across(c, -120, 120, (0, hair[0]), (.6, hair[0]), (1, hair[1]))
@@ -306,10 +322,28 @@ def head(c, x, y, s, who, mood="calm", tired=0, look=(0, 0), closed=0.0, tilt=0.
     c.restore()
 
 
+def _fur_collar(c, sag, base, dark, lit):
+    """Tufts of fur around the neck and a few spots."""
+    for ring, (rx, ry, col) in enumerate(((150, 120, dark), (112, 96, base))):
+        for i in range(13):
+            a = math.pi * i / 12
+            x, y = rx * math.cos(a), 168 + sag + ry * math.sin(a)
+            c.save()
+            c.translate(x, y)
+            c.rotate(a - math.pi / 2)
+            blob(c, [(-26, -20), (26, -20), (16, 26), (0, 54), (-16, 26)])
+            c.restore()
+            fill(c, lit if i < 4 and ring else col)
+    for x, y in ((-150, 260), (-120, 350), (140, 330), (60, 380), (-30, 400), (170, 240)):
+        d.circle(c, x, y, 13)
+        fill(c, dark)
+
+
 def bust(c, x, y, s, who, wear=None, breathe=0.0, **face):
     """Head and shoulders; (x, y) is the middle of the eyes, `face` as for head()."""
     p, tired = PEOPLE[who], face.get("tired", 0)
-    base, dark, lit = parts.TONES[wear] if wear else p["coat"]
+    furs = wear == "furs" or who in NEANDERTHALS
+    base, dark, lit = FURS if furs else parts.TONES[wear] if wear else p["coat"]
     neck = skin_of(who, tired)[1]
     sag = 4 * tired
     c.save()
@@ -322,18 +356,22 @@ def bust(c, x, y, s, who, wear=None, breathe=0.0, **face):
     across(c, -210, 210, (0, dark), (.3, base), (.75, base), (1, lit))
     c.fill()
     blob(c, [(-50, 146), (50, 146), (46, 200), (0, 300), (-46, 200)])
-    fill(c, SHIRT[who])
-    if who in TIE:
+    fill(c, neck if furs else SHIRT[who])
+    if who in TIE and not furs:
         d.poly(c, [(-15, 190), (15, 190), (20, 290), (0, 320), (-20, 290)])
         fill(c, TIE[who])
     blob(c, [(-38, 136), (38, 136), (30, 178), (0, 196), (-30, 178)])
     fill(c, neck)
-    for q in (-1, 1):
-        c.move_to(q * 50, 158 + sag)
-        c.curve_to(q * 56, 220, q * 20, 280, 0, 330)
-        d.stroke(c, rgb(dark if q < 0 else d_mix(base, dark, .5)), 9)
-    c.move_to(0, 330)
-    c.line_to(0, 700)
-    d.stroke(c, rgb(dark), 5)
+    if furs:
+        _fur_collar(c, sag, base, dark, lit)
+        face = dict(face, in_bed=True)                          # no hat and no glasses in the Ice Age
+    else:
+        for q in (-1, 1):
+            c.move_to(q * 50, 158 + sag)
+            c.curve_to(q * 56, 220, q * 20, 280, 0, 330)
+            d.stroke(c, rgb(dark if q < 0 else d_mix(base, dark, .5)), 9)
+        c.move_to(0, 330)
+        c.line_to(0, 700)
+        d.stroke(c, rgb(dark), 5)
     c.restore()
     head(c, x, y + breathe * .5 + sag * s, s, who, **face)
