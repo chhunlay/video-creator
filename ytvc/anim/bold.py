@@ -618,12 +618,12 @@ def bedroom(c, t, look, cam):
               ("#c8365a", "#8f2650", "#f0607a"), [(x - 24, 200)], [(x + 30, 200)])
     d.rrect(c, 60, 116, 620, 20, 10)
     fill(c, "#fff0d8")
-    d.circle(c, 960, 300, 74)                                               # clock
+    d.circle(c, 1230, 330, 74)                                               # clock
     fill(c, "#fff0d8")
-    d.circle(c, 960, 300, 70)
+    d.circle(c, 1230, 330, 70)
     d.stroke(c, rgb("#2a1a55"), 11)
     for a, ln in ((t * .5, 50), (t * .5 / 12 + 5.8, 33)):
-        limb(c, [(960, 300), (960 + ln * math.sin(a), 300 - ln * math.cos(a))], 7, "#2a1a55")
+        limb(c, [(1230, 330), (1230 + ln * math.sin(a), 330 - ln * math.cos(a))], 7, "#2a1a55")
     wood = ("#8a4b3a", "#5f2f3a", "#b56a4a")
     _box(c, 1560, 520, 44, 372, wood, .3, 14)                               # bed, its head on the right
     _box(c, 830, 690, 36, 202, wood, .3, 12)
