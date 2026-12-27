@@ -162,7 +162,7 @@ def test_an_aurora_colours_the_night_sky(place):
 
 def test_an_aurora_needs_a_place_with_a_sky():
     spec.validate({"type": "story", "place": "street", "time": "aurora"}, "Scene 1", "bold")
-    with pytest.raises(PackError, match="aurora"):
+    with pytest.raises(PackError, match="aurora.*can only be seen from"):
         spec.validate({"type": "story", "place": "seabed", "time": "aurora"}, "Scene 1", "bold")
 
 
