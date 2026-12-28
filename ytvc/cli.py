@@ -104,6 +104,15 @@ def cmd_thumbnail(args):
         print(f"Thumbnail: Thumbnails/{f.name}")
 
 
+def cmd_sounds(args):
+    try:
+        from . import sounds
+    except ImportError:
+        raise PackError("Sounds need numpy: run  .venv/bin/pip install -e \".[voice]\"") from None
+    written = sounds.save(args.folder / "SFX")
+    print(f"{len(written)} new sound(s) in {args.folder / 'SFX'}" + ("" if written else " (all were there already)"))
+
+
 def cmd_feedback(args):
     print(feedback.summary(args.folder))
 
@@ -122,9 +131,13 @@ def main(argv=None):
                             ("build", cmd_build, "build the next <title> vN.xml from story.json"),
                             ("short", cmd_short, "build vertical Shorts from story.json \"shorts\""),
                             ("thumbnail", cmd_thumbnail, "make three thumbnail designs"),
+                            ("sounds", cmd_sounds, "make our own soft sound effects for the library"),
                             ("feedback", cmd_feedback, "show the newest Premiere markers / edits")):
         p = sub.add_parser(name, help=help_)
-        p.add_argument("folder", type=Path, help="the story folder")
+        if name == "sounds":
+            p.add_argument("folder", type=Path, nargs="?", default=build.DEFAULT_LIBRARY, help="the sound library")
+        else:
+            p.add_argument("folder", type=Path, help="the story folder")
         p.set_defaults(fn=fn)
         if name == "listen":
             p.add_argument("--model", type=Path, default=transcript.DEFAULT_MODEL)
