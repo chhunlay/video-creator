@@ -3,7 +3,7 @@ import math
 
 import cairo
 
-from . import draw as d, faces, parts, things
+from . import draw as d, faces, light, parts, things
 from .cast import d_mix, fill, limb, rgb
 
 INK = "#1b0b33"
@@ -37,11 +37,15 @@ def path(t, *knots):
 
 
 def ground(c, inner, outer, x=960, y=540, r=1150):
+    """A plain background: a soft light in the middle and two neighbours of its colour in the corners."""
     g = cairo.RadialGradient(x, y, 0, x, y, r)
     g.add_color_stop_rgb(0, *rgb(inner))
     g.add_color_stop_rgb(1, *rgb(outer))
     c.set_source(g)
     c.paint()
+    warm, cold = light.turned(inner, 48, .06), light.turned(inner, -38, .05)
+    light.air(d_mix(light.turned(inner, -30, .3), "#ffffff", .45), outer, .6)
+    light.wash(c, (d.W + 60, d.H + 80, 1050, warm, .50), (-60, -80, 1000, cold, .46))
 
 
 def tag(c, s, x, y, k, size=42, col="#8a1fb0", point="down"):
