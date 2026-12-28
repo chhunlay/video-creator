@@ -7,6 +7,7 @@ from .media import FPS
 KEVIN = ("Music by Kevin MacLeod (incompetech.com)\n"
          "Licensed under Creative Commons: By Attribution 4.0 License\n"
          "http://creativecommons.org/licenses/by/4.0/\n")
+# not needed for the "Soft ..." effects: `ytvc sounds` makes those itself
 SFX_CREDIT = "Sound effects: BigSoundBank.com (CC0), myinstants.com"
 CREDITS_FILE = "Music Credits (paste in YouTube description).txt"
 
