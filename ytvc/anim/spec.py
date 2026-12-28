@@ -34,7 +34,7 @@ THINGS = ("brain", "alarm", "cells", "hourglass", "coffee", "drink", "keys", "co
           "whitecar", "pool", "elevator", "hospital", "woodpile", "pinnedcoat",
           "bills", "jar", "calculator")                      # what an "idea" or "split" can show besides the icons
 LAMP_PLACES = ("home", "kitchen", "bedroom", "street", "cave")      # where "lights": false can be a power cut, or a fire that is out
-BOLD_ONLY = ("story", "world", "face", "idea", "split", "alone")
+BOLD_ONLY = ("story", "world", "face", "idea", "split", "alone", "film")
 VIEWS, FRAMES = ("wide", "table"), ("window", "leaves", "car")       # of a "world"
 CAMERA = ("push", "pull", "left", "right", "still")
 SITTING = ("rest", "cheeks", "chin", "hold", "up")                   # what somebody at a table does
@@ -68,6 +68,7 @@ TYPES = {
     "idea": (("thing",), ("label", "tone", "title"), None, None),
     "split": (("items",), ("title",), ("thing", "who", "mood", "tired", "wear", "tone", "label", "at"), (2, 3)),
     "alone": (("who",), ("mood", "tired", "do", "holds", "wear", "eyes", "title"), None, None),
+    "film": (("file", "shot"), (), None, None),
 }
 ITEM_NEEDS = {"icons": ("icon",), "flow": ("icon",), "compare": ("label",), "bars": ("label", "value"),
               "pie": ("label", "value"), "timeline": ("label",)}
@@ -327,6 +328,15 @@ def _story(spec, where):
             raise PackError(f"{where}: somebody in a close view can't walk.")
 
 
+def _film(spec, where):
+    """Checks a "film": the name of a script in the story folder and of the shot in it."""
+    file = spec["file"]
+    if not isinstance(file, str) or not re.fullmatch(r"(?:[\w -]+/)*[A-Za-z_]\w*\.py", file):
+        raise PackError(f"{where}: \"file\" must be a script in the story folder, like \"Animation/part1.py\".")
+    if not isinstance(spec["shot"], str) or not re.fullmatch(r"[a-z]\w*", spec["shot"]):
+        raise PackError(f"{where}: \"shot\" must be the name of a function in {file}.")
+
+
 def validate(spec, where, style="classic"):
     """
     Checks one "anim" entry and raises a plain-language PackError naming the problem.
@@ -361,6 +371,8 @@ def validate(spec, where, style="classic"):
         _story(spec, where)
     elif kind == "world":
         _world(spec, where)
+    elif kind == "film":
+        _film(spec, where)
     elif kind in BOLD_ONLY:
         _shot(spec, where)
     if "who" in spec:
