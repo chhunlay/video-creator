@@ -319,6 +319,11 @@ def sinking(c, t, dur, at):
 - `light` gives depth: `light.near(c, t, "rocks")` puts dark blurred shapes at the corners (also `kelp`, `leaves`, `branches`),
   `light.bokeh(c, t)` lets soft lights float in front, `light.wash(c, (x, y, radius, colour, strength))` colours the background, and
   `light.lit(c, draw)` gives what `draw(c)` paints a bright edge and a shadow side. The sea, its animals and `beings.ground` use it by themselves.
+- The camera moves by itself: it glides without resting and turns to a new place when the words in the shot's own `at("...")` are spoken.
+  Lead it yourself with `"camera": [[null, 1.4, 500, 600], ["so heavy", 1.1, 960, 540]]` (from these words on: zoom 1-6, looking at x, y), or stop it with
+  `"camera": false`. `"enter"` and `"leave"` (`down`, `up`, `right`, `left`) whip from one shot into the next; give both shots the same way.
+- `with move.still(c):` keeps a gauge or counter in its place on the screen, and labels move aside by themselves so the camera never cuts them.
+  The sea animals breathe, drift and react to the words; `move.body(c, x, y, t)` does the same for whatever you draw next.
 - The file must be inside the story folder. It is a program and runs with your rights: only animate story folders you trust.
 
 ### Maps
@@ -404,7 +409,7 @@ ytvc/feedback.py    Claude Updater panel feedback
 ytvc/build.py       build command
 ytvc/review.py      Review.html, the page to check before Premiere
 ytvc/anim/          animate: spec checks, drawing kit, icons, scene types, maps, renderer; thumb.py thumbnails;
-                    film.py own shots, with beings.py, tiles.py, sea.py and light.py to draw them
+                    film.py own shots, with beings.py, tiles.py, sea.py, light.py and move.py to draw them
 ytvc/sounds.py      our own soft sound effects
 ytvc/short.py       vertical Shorts cut from the long video
 ytvc/imagine.py     AI pictures (FLUX.1 schnell via mflux)
