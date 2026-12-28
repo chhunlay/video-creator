@@ -316,6 +316,9 @@ def sinking(c, t, dur, at):
   with a clear message. `at.start` is where the scene starts in the film.
 - Ready to draw with: `beings` (faces, the Sun, the globe, labels, easing), `tiles` (small isometric worlds, houses, trees) and `sea`
   (the ocean at any depth, a submarine, fish, a whale, an anglerfish, amphipods, tube worms, a diver, the Titanic and more).
+- `light` gives depth: `light.near(c, t, "rocks")` puts dark blurred shapes at the corners (also `kelp`, `leaves`, `branches`),
+  `light.bokeh(c, t)` lets soft lights float in front, `light.wash(c, (x, y, radius, colour, strength))` colours the background, and
+  `light.lit(c, draw)` gives what `draw(c)` paints a bright edge and a shadow side. The sea, its animals and `beings.ground` use it by themselves.
 - The file must be inside the story folder. It is a program and runs with your rights: only animate story folders you trust.
 
 ### Maps
@@ -401,7 +404,7 @@ ytvc/feedback.py    Claude Updater panel feedback
 ytvc/build.py       build command
 ytvc/review.py      Review.html, the page to check before Premiere
 ytvc/anim/          animate: spec checks, drawing kit, icons, scene types, maps, renderer; thumb.py thumbnails;
-                    film.py own shots, with beings.py, tiles.py and sea.py to draw them
+                    film.py own shots, with beings.py, tiles.py, sea.py and light.py to draw them
 ytvc/sounds.py      our own soft sound effects
 ytvc/short.py       vertical Shorts cut from the long video
 ytvc/imagine.py     AI pictures (FLUX.1 schnell via mflux)
