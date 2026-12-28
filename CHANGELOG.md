@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.28.0 - 2026-12-28
+
+### Added
+- `light` for films: large coloured lights on the background (`wash`), a bright edge and a shadow side on anything (`lit`), dark blurred
+  shapes near the camera (`near`: rocks, kelp, leaves, branches) and soft floating lights (`bokeh`).
+- The sea floor has hills and small plants far away.
+
+### Changed
+- The sea and the plain film backgrounds mix two or three colours, and the light in the water changes with the depth.
+- The submarine and the sea animals catch the light of the scene.
+
 ## 0.27.0 - 2026-12-28
 
 ### Added
