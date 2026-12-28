@@ -13,7 +13,8 @@ CAR_COLORS = ("red", "green", "yellow", "blue", "white")
 ACTIONS = ("stand", "walk", "talk", "sit", "point", "wave")
 PLACES = ("home", "street", "shop", "office", "countryside", "ocean", "seabed", "space",
           "bedroom", "lab", "studio", "ice", "mind", "oldcity", "valley",
-          "savanna", "cave", "tundra", "village", "shore", "suburb")
+          "savanna", "cave", "tundra", "village", "shore", "suburb",
+          "kitchen", "parking", "station")
 TIMES = ("day", "sunset", "night")
 SKY_TIMES = ("aurora", "dark", "frozen", "dim")      # northern lights; no Sun and no Moon; the same under snow; a Sun behind ash
 SKY_PLACES = ("home", "street", "countryside", "ocean", "bedroom", "ice", "oldcity", "valley")      # where those can be seen
@@ -30,9 +31,13 @@ THINGS = ("brain", "alarm", "cells", "hourglass", "coffee", "drink", "keys", "co
           "bone", "dna", "mothers", "mudhouse", "furcoat", "bowl", "bigbone", "wheel", "piano", "midnight",
           "redcar", "greencar", "yellowcar", "bluecar", "towtruck", "souppot", "broom", "watch", "sneakers", "oldshoes", "jacket",
           "tshirt", "sofa", "mansion", "sprout", "newspaper", "bathtub", "washer", "stones",
-          "whitecar", "pool", "elevator", "hospital", "woodpile", "pinnedcoat")                      # what an "idea" or "split" can show besides the icons
-LAMP_PLACES = ("home", "bedroom", "street", "cave")      # where "lights": false can be a power cut, or a fire that is out
-BOLD_ONLY = ("story", "face", "idea", "split", "alone")
+          "whitecar", "pool", "elevator", "hospital", "woodpile", "pinnedcoat",
+          "bills", "jar", "calculator")                      # what an "idea" or "split" can show besides the icons
+LAMP_PLACES = ("home", "kitchen", "bedroom", "street", "cave")      # where "lights": false can be a power cut, or a fire that is out
+BOLD_ONLY = ("story", "world", "face", "idea", "split", "alone")
+VIEWS, FRAMES = ("wide", "table"), ("window", "leaves", "car")       # of a "world"
+CAMERA = ("push", "pull", "left", "right", "still")
+SITTING = ("rest", "cheeks", "chin", "hold", "up")                   # what somebody at a table does
 COLOR_NAMES = ("blue", "red", "green", "yellow", "purple", "orange", "navy", "grey")
 WEAR = COLOR_NAMES + ("furs",)                  # clothes: a colour, or the skins of the Ice Age
 ICON_NAMES = (
@@ -58,7 +63,8 @@ TYPES = {
     "map": (("items",), ("title", "bg", "focus"),
             ("country", "place", "route", "lat", "lon", "label", "color", "icon", "at"), (1, 8)),
     "story": (("place",), ("time", "cast", "title", "view", "lights", "hands", "cars"), None, None),
-    "face": (("who",), ("mood", "tired", "shot", "look", "side", "wear", "tone", "clock", "title"), None, None),
+    "world": (("place",), ("time", "view", "move", "zoom", "focus", "frame", "rain", "lights", "cars", "things", "cast", "title"), None, None),
+    "face": (("who",), ("mood", "tired", "shot", "look", "side", "wear", "tone", "clock", "wheel", "title"), None, None),
     "idea": (("thing",), ("label", "tone", "title"), None, None),
     "split": (("items",), ("title",), ("thing", "who", "mood", "tired", "wear", "tone", "label", "at"), (2, 3)),
     "alone": (("who",), ("mood", "tired", "do", "holds", "wear", "eyes", "title"), None, None),
@@ -85,6 +91,8 @@ def parts(spec):
         return [spec] if spec.get("say") else []
     if spec["type"] == "story":
         return [m for m in spec.get("cast", []) if m.get("say")]
+    if spec["type"] == "world":
+        return [x for x in spec.get("things", []) + spec.get("cast", []) if x.get("at")]
     return list(spec.get("items", []))
 
 
@@ -148,6 +156,8 @@ def _shot(spec, where):
         _one_of(spec.get("shot", "bust"), FACE_SHOTS, "shot", where)
         _one_of(spec.get("look", "ahead"), ("ahead", "left", "right"), "look", where)
         _one_of(spec.get("side", "center"), ("left", "center", "right"), "side", where)
+        if "wheel" in spec and (not isinstance(spec["wheel"], bool) or spec.get("shot") != "car"):
+            raise PackError(f"{where}: \"wheel\" must be true or false, and the shot \"car\".")
         if not re.fullmatch(r"\d{1,2}:\d\d", str(spec.get("clock", "11:00"))):
             raise PackError(f"{where}: \"clock\" must be a time like \"3:47\".")
     elif kind == "alone":
@@ -197,7 +207,74 @@ def _one_of(value, allowed, what, where):
         raise PackError(f"{where}: unknown {what} \"{value}\" (use {', '.join(allowed)}).")
 
 
-def _story(spec, where):
+def _number(v, low, high, what, where):
+    if type(v) not in (int, float) or not low <= v <= high:
+        raise PackError(f"{where}: \"{what}\" must be a number from {low} to {high}.")
+
+
+def _entries(spec, key, most, allowed, needs, where):
+    """The checked list under "things" or "cast" of a world."""
+    items = spec.get(key, [])
+    if not isinstance(items, list) or not all(isinstance(x, dict) for x in items):
+        raise PackError(f"{where}: \"{key}\" must be a list like [{{\"{needs}\": ...}}].")
+    if len(items) > most:
+        raise PackError(f"{where}: \"{key}\" has room for at most {most}, not {len(items)}.")
+    for i, x in enumerate(items, 1):
+        at = f"{where} {key} {i}"
+        extra = set(x) - allowed
+        if extra:
+            raise PackError(f"{at} doesn't use {', '.join(sorted(extra))}.")
+        if needs not in x:
+            raise PackError(f"{at} needs \"{needs}\".")
+        if "at" in x and (not isinstance(x["at"], str) or not x["at"].strip()):
+            raise PackError(f"{at}: \"at\" must be words that are spoken.")
+        _number(x.get("x", 50), 0, 100, "x", at)
+    return items
+
+
+def _world(spec, where):
+    """Checks a "world": a place with things and people in it."""
+    _setting(spec, where)
+    table = spec.get("view") == "table"
+    _one_of(spec.get("view", "wide"), VIEWS, "view", where)
+    _one_of(spec.get("move", "push"), CAMERA, "move", where)
+    _one_of(spec.get("frame", "window"), FRAMES, "frame", where)
+    _number(spec.get("zoom", 1), 1, 3, "zoom", where)
+    if not isinstance(spec.get("rain", False), bool):
+        raise PackError(f"{where}: \"rain\" must be true or false.")
+    focus = spec.get("focus", [50, 50])
+    if not isinstance(focus, list) or len(focus) != 2:
+        raise PackError(f"{where}: \"focus\" must be two numbers, across and down, like [50, 50].")
+    for v in focus:
+        _number(v, 0, 100, "focus", where)
+    for i, it in enumerate(_entries(spec, "things", 6, {"thing", "x", "y", "size", "at"}, "thing", where), 1):
+        at = f"{where} things {i}"
+        _one_of(it["thing"], THINGS + ICON_NAMES, "thing", at)
+        _number(it.get("y", 50), 0, 100, "y", at)
+        _number(it.get("size", 130), 20, 400, "size", at)
+    keys = {"who", "do", "mood", "holds", "wear", "tired", "x", "size", "look", "turn", "thinks", "back", "then", "at"}
+    for i, m in enumerate(_entries(spec, "cast", 4, keys, "who", where), 1):
+        at = f"{where} cast {i}"
+        _person(m, at, FACE_MOODS)
+        _number(m.get("size", 100), 30, 200, "size", at)
+        if not isinstance(m.get("back", False), bool):
+            raise PackError(f"{at}: \"back\" must be true or false.")
+        _one_of(m.get("do", "rest" if table else "stand"), SITTING if table else ACTIONS, "do", at)
+        _one_of(m.get("look", "ahead"), ("ahead", "left", "right", "down"), "look", at)
+        _one_of(m.get("turn", "right"), ("left", "right"), "turn", at)
+        if "thinks" in m:
+            _one_of(m["thinks"], THINGS + ICON_NAMES, "thinks", at)
+        if "holds" in m and table:
+            _one_of(m["holds"], THINGS + ICON_NAMES, "holds", at)
+        elif "holds" in m:
+            _holds(m["holds"], at)
+        if ("then" in m) != ("at" in m):
+            raise PackError(f"{at}: \"then\" (the new mood) and \"at\" (the words that change it) go together.")
+        _one_of(m.get("then", "calm"), FACE_MOODS, "then", at)
+
+
+def _setting(spec, where):
+    """Checks the place, its time, its lights and its cars."""
     _one_of(spec["place"], PLACES, "place", where)
     time = spec.get("time", "sunset")
     _one_of(time, TIMES + SKY_TIMES, "time", where)
@@ -209,9 +286,13 @@ def _story(spec, where):
     if "hands" in spec and (not isinstance(spec["hands"], bool) or spec["place"] != "cave"):
         raise PackError(f"{where}: \"hands\" (the prints on the wall) must be true or false, and the place a cave.")
     cars = spec.get("cars", [])
-    if "cars" in spec and (spec["place"] != "suburb" or not isinstance(cars, list) or len(cars) != 2
+    if "cars" in spec and (spec["place"] not in ("suburb", "parking") or not isinstance(cars, list) or len(cars) != 2
                            or not all(x is None or x in CAR_COLORS for x in cars)):
-        raise PackError(f"{where}: \"cars\" must be two of {', '.join(CAR_COLORS)} or null (left and right), and the place suburb.")
+        raise PackError(f"{where}: \"cars\" must be two of {', '.join(CAR_COLORS)} or null (left and right), and the place suburb or parking.")
+
+
+def _story(spec, where):
+    _setting(spec, where)
     cast = spec.get("cast", [])
     if not isinstance(cast, list) or not all(isinstance(m, dict) for m in cast):
         raise PackError(f"{where}: \"cast\" must be a list like [{{\"who\": \"man\", \"do\": \"walk\"}}].")
@@ -278,6 +359,8 @@ def validate(spec, where, style="classic"):
             raise PackError(f"{where}: \"title\" and a \"day\" text go in the same place; use one of them.")
     if kind == "story":
         _story(spec, where)
+    elif kind == "world":
+        _world(spec, where)
     elif kind in BOLD_ONLY:
         _shot(spec, where)
     if "who" in spec:

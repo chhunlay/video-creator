@@ -1931,13 +1931,83 @@ def pinnedcoat(c, t):
     c.restore()
 
 
+def bills(c, t):
+    """A leaning pile of bills, the top one with a red stamp."""
+    for i in range(9):
+        c.save()
+        c.translate(14 * math.sin(i * 2.3), 150 - i * 22)
+        c.rotate(.05 * math.sin(i * 1.7))
+        d.rrect(c, -190, -14, 380, 30, 6)
+        fill(c, ("#fff0d8", "#e6d9f5", "#ffffff")[i % 3])
+        c.rectangle(-190, 8, 380, 8)
+        fill(c, "#2a0f3d", .22)
+        if i % 3 == 1:
+            c.rectangle(-190, -14, 46, 30)
+            fill(c, "#e23d46")
+        c.restore()
+    c.save()
+    c.translate(0, -112)
+    c.rotate(-.06 + .012 * math.sin(t * 2))
+    d.poly(c, [(-200, 70), (160, 70), (214, -90), (-120, -90)])
+    fill(c, "#ffffff")
+    for i in range(3):
+        limb(c, [(-96 - i * 22, -54 + i * 34), (60 - i * 22, -54 + i * 34)], 9, "#a89ccc")
+    d.rrect(c, 40, -34, 120, 62, 10)
+    d.stroke(c, rgb("#e23d46"), 9)
+    limb(c, [(62, -2), (136, -2)], 9, "#e23d46")
+    c.restore()
+
+
+def jar(c, t):
+    """A glass jar that slowly fills with coins, one falling in now and then."""
+    for i in range(16):
+        x, y = -92 + (i % 4) * 60 + 14 * (i // 4 % 2), 150 - (i // 4) * 44
+        k = d.win(t, .12 * i, .3)
+        if k <= 0:
+            break
+        c.save()
+        c.translate(x, y - 260 * (1 - k) ** 2)
+        c.scale(1, .62)
+        d.circle(c, 0, 9, 40)
+        fill(c, "#b9762c")
+        d.circle(c, 0, 0, 40)
+        fill(c, "#ffc83f")
+        d.circle(c, 0, 0, 25)
+        fill(c, "#ffe08a")
+        c.restore()
+    d.rrect(c, -140, -130, 280, 326, 56)
+    fill(c, "#bfe9ff", .28)
+    d.rrect(c, -140, -130, 280, 326, 56)
+    d.stroke(c, rgb("#e6f6ff"), 9, .9)
+    limb(c, [(-104, -70), (-104, 110)], 15, "#ffffff")
+    d.rrect(c, -112, -172, 224, 46, 14)
+    fill(c, "#e4572e")
+    c.rectangle(-46, -172, 92, 11)
+    fill(c, "#7d1d45")
+
+
+def calculator(c, t):
+    d.rrect(c, -130, -190, 260, 380, 30)
+    fill(c, "#2a1a55")
+    d.rrect(c, -130, -190, 246, 366, 30)
+    fill(c, "#5a4aa0")
+    d.rrect(c, -100, -160, 186, 80, 12)
+    fill(c, "#c9f2d0")
+    d.text(c, f"-{(int(t * 6) * 37) % 900 + 60}", -8, -120, 56, col=rgb("#1b3a2f"))
+    press = int(t * 6) % 12
+    for i in range(12):
+        x, y = -74 + (i % 3) * 66, -40 + (i // 3) * 54
+        d.rrect(c, x - 25, y - 20 + 4 * (i == press), 50, 40, 10)
+        fill(c, "#ff8a5c" if i % 3 == 2 else "#ffd45c" if i == press else "#e6e2fb")
+
+
 THINGS = {f.__name__: f for f in (brain, alarm, cells, hourglass, coffee, drink, keys, coat, dolphin, bird, penguin, virus, photos, maze,
                                   wash, trophy, ball, bigsun, blacksun, orbit, earth, iceworld, jupiter, bee, rooster, sandwich, tomato, soup,
                                   snowflake, wheat, snowwheat, cablecar, mirrors, volcano, worms, monster, breakfast, campfire, handprint, mammoth, sloth, puppy,
                                   wolf, antelope, lion, footprints, needle, spear, raft, bone, dna, mothers, mudhouse, furcoat, bowl, bigbone, wheel,
                                   piano, midnight, redcar, greencar, yellowcar, bluecar, towtruck, souppot, broom, watch, sneakers,
                                   oldshoes, jacket, tshirt, sofa, mansion, sprout, newspaper, bathtub, washer, stones,
-                                  whitecar, pool, elevator, hospital, woodpile, pinnedcoat)}
+                                  whitecar, pool, elevator, hospital, woodpile, pinnedcoat, bills, jar, calculator)}
 
 
 def thing(c, name, x, y, r, t):

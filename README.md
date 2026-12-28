@@ -214,7 +214,8 @@ hills, light and shadow. Without it a story keeps the classic look. It also adds
   radio booth), ice (penguins), mind (inside a head),
   oldcity (domes behind a wall), valley (a Norwegian town; by day mirrors on the mountain light its square),
   savanna, cave (with a fire), tundra (the Ice Age, with mammoths), village (the first farmers), shore (an empty beach), suburb (a new house
-  and an old one; `"cars": ["red", "green"]` parks a car in front of each: red, green, yellow, blue, white or null).
+  and an old one; `"cars": ["red", "green"]` parks a car in front of each: red, green, yellow, blue, white or null), kitchen, parking
+  (an empty car park; the first of `"cars"` stands in it), station (an old gas station).
   `time`: day, sunset (default) or night; home, bedroom, street, countryside, ocean,
   ice, oldcity and valley also have `aurora`, `dark` (no Sun and no Moon), `frozen` (the same under snow and ice) and `dim`
   (a weak Sun behind ash); seabed has `dark` too (hot springs and tube worms).
@@ -244,10 +245,14 @@ hills, light and shadow. Without it a story keeps the classic look. It also adds
 
 ### Shots
 
-Bold style only. Change the kind of shot almost every time: a place, then a face, then one idea.
+Bold style only. Build most scenes as a `world`: people and things together in a place. A `face` or an `idea` on its empty ground is
+for a few strong moments (aim for under 1 in 10 and 1 in 8 scenes): used again and again they look the same.
 The `eyes` shot (the eyes fill the screen) is kept for older stories; leave it out of new ones.
 
 ```json
+{"type": "world", "view": "table", "place": "kitchen", "time": "night",
+ "cast": [{"who": "man", "x": 35, "do": "cheeks", "mood": "sad", "then": "happy", "at": "laughs"}], "things": [{"thing": "bills", "x": 70}]}
+{"type": "world", "place": "suburb", "time": "day", "cars": ["red", "green"], "frame": "window", "cast": [{"who": "woman", "back": true, "x": 30}]}
 {"type": "face", "who": "man", "mood": "worried", "tired": 2, "shot": "bust"}
 {"type": "idea", "thing": "hourglass", "label": "The sand keeps falling", "tone": "blue"}
 {"type": "split", "items": [{"thing": "coffee", "label": "Coffee"}, {"who": "man", "mood": "angry", "label": "Anger", "at": "angry"}]}
@@ -256,18 +261,31 @@ The `eyes` shot (the eyes fill the screen) is kept for older stories; leave it o
 
 | type | needs | also takes |
 |---|---|---|
-| `face` | `who` (looks at the viewer) | `shot`: bust (default), eyes, bed (from above), burst (shock), car (behind the wheel: at night, or by day with another `tone`); `mood`, `tired`, `look` and `side` (left or right), `wear`, `tone`, `clock` ("3:47", in bed), `title` |
+| `world` | `place` (as in `story`) | `time`, `view`, `move`, `zoom`, `focus`, `frame`, `rain`, `lights`, `cars`, `things`, `cast`, `title`: see below |
+| `face` | `who` (looks at the viewer) | `shot`: bust (default), eyes, bed (from above), burst (shock), car (behind the wheel: at night, or by day with another `tone`; `"wheel": false` for a passenger); `mood`, `tired`, `look` and `side` (left or right), `wear`, `tone`, `clock` ("3:47", in bed), `title` |
 | `idea` | `thing`: one glowing thing on a dark ground | `label`, `tone`, `title` |
 | `split` | `items` (2-3): a `thing` or a `who` (with `mood`, `tired`, `wear`), `label`, `tone`, `at` | `title` |
 | `alone` | `who`: somebody small in a circle of light | `eyes` (`true`: eyes in the dark), `mood`, `tired`, `do`, `holds`, `wear`, `title` |
 
+- A `world` is filmed by a camera with near and far layers:
+  - `view`: `wide` (default) stands people in the place; `table` seats them at a table, from the front, with the place out of focus.
+  - `move`: push (default), pull, left, right or still. `zoom` (1 to 3) and `focus` ([across, down] in %) go closer to a part.
+  - `frame`: something close to the camera: `window` (we look out of it), `leaves`, `car` (we sit in it). `rain`: true.
+  - `things` (up to 6): `thing`, `x` (0-100 across), `size` (default 130), `at` (pops up on that phrase), `y` (0-100: floats there; without
+    it, it stands on the table or the ground).
+  - `cast` (up to 4): `who`, `x`, `size` (%), `mood`, `tired`, `wear`, `holds`, `thinks` (a thing in a thought bubble), `back` (true: close to
+    the camera, seen from behind), `then` with `at` (another mood from that phrase on). At a table `do` is rest, cheeks (head in the hands),
+    chin, hold (`holds` in both hands) or up (hurray), and `look` is left, right or down. In a wide view `do` is as in `story` and `turn`
+    is left or right.
+  - With `pops` on the right, keep people and things on the left (`x` under 50).
 - `mood` in `face` and `split` can also be calm, worried or asleep. `tone` is the colour of the ground (as item colours).
 - `thing`: any icon, or brain, alarm, cells, hourglass, coffee, drink, keys, coat, dolphin, bird, penguin, virus, photos, maze, wash, trophy, ball,
   bigsun, blacksun, orbit (the Earth's string is cut), earth, iceworld, jupiter, bee, rooster, sandwich, tomato, soup, snowflake, wheat,
   snowwheat, cablecar, mirrors, volcano, worms, monster, breakfast, campfire, handprint, mammoth, sloth, puppy, wolf, antelope, lion,
   footprints, needle, spear, raft, bone (tiny, next to a finger), bigbone, dna, mothers (a line of them), mudhouse, furcoat, bowl,
   wheel, piano, midnight, redcar, greencar, yellowcar, bluecar, whitecar, towtruck, souppot, broom, watch, sneakers, oldshoes,
-  jacket, pinnedcoat, tshirt, sofa, mansion, pool, elevator, hospital, woodpile, sprout, newspaper, bathtub, washer, stones.
+  jacket, pinnedcoat, tshirt, sofa, mansion, pool, elevator, hospital, woodpile, sprout, newspaper, bathtub, washer, stones, bills, jar (fills with coins),
+  calculator.
 - With a number or word in `pops`, `face` and `idea` move aside to make room for it (only `eyes` always fill the frame).
 
 ### Maps

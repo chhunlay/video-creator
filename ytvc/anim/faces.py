@@ -164,10 +164,10 @@ def _hairline(c, who, hair):
     """The hair that lies on the forehead; drawn inside the head."""
     c.move_to(150, -160)
     if who in ("man", "woman", "girl"):
-        c.line_to(132, -34)
-        c.curve_to(96, -58, 70, -74, 42, -70)
-        c.curve_to(0, -60, -50, -42, -92, -46)
-        c.curve_to(-104, -20, -108, 0, -112, 24)
+        c.line_to(132, -44)                                     # high enough to leave both brows free
+        c.curve_to(112, -80, 80, -104, 42, -102)
+        c.curve_to(0, -98, -50, -86, -96, -80)
+        c.curve_to(-106, -44, -110, -10, -114, 24)
     elif who in ("teen", "child"):
         c.line_to(120, -60)
         c.curve_to(60, -96, -50, -96, -104, -50)
@@ -381,11 +381,83 @@ def _fur_collar(c, sag, base, dark, lit):
         fill(c, dark)
 
 
+def _coat_of(who, wear):
+    return FURS if wear == "furs" or who in NEANDERTHALS else parts.TONES[wear] if wear else PEOPLE[who]["coat"]
+
+
+def _torso(c, sag, tones):
+    base, dark, lit = tones
+    blob(c, [(-90, 150 + sag), (90, 150 + sag), (196, 190 + sag), (224, 420), (224, 700), (-224, 700), (-224, 420),
+             (-196, 190 + sag)])
+    across(c, -210, 210, (0, dark), (.3, base), (.75, base), (1, lit))
+    c.fill()
+
+
+def back(c, x, y, s, who, wear=None, breathe=0.0, tilt=0.0):
+    """Head and shoulders of somebody who looks away from us; (x, y) is where the eyes would be."""
+    hair, (base, dark, _) = PEOPLE[who]["hair"], PEOPLE[who]["skin"]
+    c.save()
+    c.translate(x, y + breathe)
+    c.scale(s, s)
+    c.rectangle(-38, 80, 76, 104)
+    fill(c, dark)
+    _torso(c, 0, _coat_of(who, wear))
+    blob(c, [(-70, 146), (0, 138), (70, 146), (56, 176), (0, 186), (-56, 176)])     # the collar
+    fill(c, _coat_of(who, wear)[1])
+    c.rotate(tilt)
+    _hair_behind(c, who, hair, 0)
+    for q in (-1, 1):
+        squircle(c, q * 122, 14, 24, 32)
+        fill(c, dark if q < 0 else base)
+    blob(c, [(-126, -120), (0, -156), (126, -120), (134, 20), (98, 112), (0, 134), (-98, 112), (-134, 20)])
+    across(c, -120, 130, (0, hair[0]), (.6, hair[0]), (1, hair[1]))
+    c.fill()
+    _hair_top(c, who, hair, False)
+    c.restore()
+
+
+def arms(c, x, y, s, who, wear=None, do="rest", t=0.0, table=330, tired=0, holds=None):
+    """
+    The arms of a bust(), drawn over the table in front of it.
+
+    Parameters:
+    do (str): rest (on the table), cheeks (the head in both hands), chin, hold (something, in both hands) or up (hurray).
+    table (float): How far below the eyes the table is, at scale 1.
+    holds (str | None): The thing between the hands for "hold".
+    """
+    base, dark, lit = _coat_of(who, wear)
+    skin, sway = skin_of(who, tired), 4 * math.sin(t * 1.7)
+    poses = {"rest": ((236, table - 14), (84, table + 6)), "cheeks": ((178, table), (108, 98)), "chin": ((178, table), (44, 142)),
+             "hold": ((232, table - 26), (92, table - 84 + sway)), "up": ((292, 130 + sway), (258, -96 + 5 * sway))}
+    c.save()
+    c.translate(x, y)
+    c.scale(s, s)
+    if holds:
+        from . import things                                    # things.py draws with this module's helpers
+        things.thing(c, holds, 0, table - 92 + sway, 84, t)
+    for q in (-1, 1):
+        pose = "rest" if do == "chin" and q < 0 else do
+        elbow, hand = poses[pose]
+        col = dark if q < 0 else d_mix(base, lit, .25)
+        shoulder = (q * 186, 236)
+        limb(c, [shoulder, (q * elbow[0], elbow[1]), (q * hand[0], hand[1])], 62, col)
+        ax, ay = q * (hand[0] + (elbow[0] - hand[0]) * .12), hand[1] + (elbow[1] - hand[1]) * .12
+        d.circle(c, ax, ay, 30)                                 # the cuff
+        fill(c, SHIRT[who])
+        d.circle(c, q * hand[0], hand[1], 31)
+        fill(c, skin[1] if q < 0 else skin[0])
+        for i in range(3):                                      # fingers, towards the middle or up the cheek
+            fx, fy = ((-q * 24, (i - 1) * 17) if pose in ("rest", "hold") else (q * (i - 1) * 15, -26))
+            d.circle(c, q * hand[0] + fx, hand[1] + fy, 12)
+            fill(c, skin[1] if q < 0 else skin[0])
+    c.restore()
+
+
 def bust(c, x, y, s, who, wear=None, breathe=0.0, **face):
     """Head and shoulders; (x, y) is the middle of the eyes, `face` as for head()."""
-    p, tired = PEOPLE[who], face.get("tired", 0)
+    tired = face.get("tired", 0)
     furs = wear == "furs" or who in NEANDERTHALS
-    base, dark, lit = FURS if furs else parts.TONES[wear] if wear else p["coat"]
+    base, dark, lit = _coat_of(who, wear)
     neck = skin_of(who, tired)[1]
     sag = 4 * tired
     c.save()
@@ -393,10 +465,7 @@ def bust(c, x, y, s, who, wear=None, breathe=0.0, **face):
     c.scale(s, s)
     c.rectangle(-36, 100, 72, 84)
     fill(c, neck)
-    blob(c, [(-90, 150 + sag), (90, 150 + sag), (196, 190 + sag), (224, 420), (224, 700), (-224, 700), (-224, 420),
-             (-196, 190 + sag)])
-    across(c, -210, 210, (0, dark), (.3, base), (.75, base), (1, lit))
-    c.fill()
+    _torso(c, sag, (base, dark, lit))
     blob(c, [(-50, 146), (50, 146), (46, 200), (0, 300), (-46, 200)])
     fill(c, neck if furs else SHIRT[who])
     if who in TIE and not furs:

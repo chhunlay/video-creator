@@ -11,7 +11,7 @@ from .cast import blob, d_mix, fill, limb, rgb, solid
 
 GROUND = 925                      # where people's feet are
 SCALE = 1.12                      # the size of the people in a story scene
-INDOORS = ("home", "shop", "office", "bedroom", "lab", "studio", "cave")
+INDOORS = ("home", "kitchen", "shop", "office", "bedroom", "lab", "studio", "cave")
 
 # sky: top to horizon; hills: far to near, each a light band; path: the ground, top to bottom
 TIMES = {
@@ -1352,9 +1352,118 @@ def suburb(c, t, look, cam):
     fill(c, look["path"][3])
 
 
+def kitchen(c, t, look, cam):
+    """Cupboards, a stove with a kettle, a window over the sink and a lamp."""
+    _room(c, look, tuple(d_mix(a, b, .4) for a, b in zip(look["wall"], ("#7fb8a8", "#4f8f88", "#bfe6d2"))))
+    _view(c, t, look, 700, 170, 460, 300)
+    dim = .3 * look["star"]
+    wood, top = tuple(d_mix(v, look["edge"], dim) for v in ("#d9774a", "#b0573c", "#f29a68")), d_mix("#fff0d8", look["edge"], dim)
+    for x in (120, 330, 1290, 1500):                                        # cupboards on the wall
+        _box(c, x, 130, 196, 300, wood, .14, 10)
+        d.circle(c, x + (166 if x in (120, 1290) else 30), 384, 9)
+        fill(c, "#ffd27a")
+    c.rectangle(100, 640, 1720, 24)                                         # worktop and the doors under it
+    fill(c, top)
+    for i in range(8):
+        _box(c, 110 + i * 214, 664, 206, 206, wood, .12, 8)
+        d.circle(c, 290 + i * 214, 700, 8)
+        fill(c, "#ffd27a")
+    _box(c, 1396, 664, 300, 206, ("#e8ecff", "#b3b8dc", "#ffffff"), .16, 8)     # the stove
+    d.rrect(c, 1440, 730, 210, 100, 12)
+    fill(c, "#2a1a55")
+    _glow(c, 1545, 780, 110, "#ff9d4a", .25 + .05 * math.sin(t * 3))
+    solid(c, [(1480, 560), (1610, 560), (1636, 640), (1454, 640)], ("#e23d46", "#a8263f", "#ff8078"), [(1490, 600)], [(1600, 600)])
+    limb(c, [(1500, 560), (1512, 520), (1578, 520), (1590, 560)], 10, "#2a1a55")
+    for i in range(3):                                                      # steam
+        q = (t * .4 + i / 3) % 1
+        d.circle(c, 1440 - 20 * q + 10 * math.sin(t * 2 + i), 570 - 130 * q, 12 + 20 * q)
+        fill(c, "#ffffff", .28 * (1 - q))
+    limb(c, [(930, 640), (930, 560), (980, 556), (980, 584)], 14, "#c9cfe8")   # tap
+    for i, col in enumerate(("#ffb03a", "#e0608a", "#3f8bff", "#5fd6a8")):     # jars
+        _box(c, 170 + i * 76, 576 - 8 * (i % 2), 56, 64 + 8 * (i % 2), (col, d_mix(col, "#2a0f3d", .3), d_mix(col, "#ffffff", .4)), .3, 10)
+    _plant(c, 640, 642, .62, t)
+    limb(c, [(1230, 0), (1230, 96)], 6, look["edge"])                       # lamp
+    if not look.get("out"):
+        _glow(c, 1230, 160, 420, "#ffd98a", .22 + .32 * look["star"])
+    blob(c, [(1150, 176), (1186, 84), (1274, 84), (1310, 176)])
+    fill(c, "#ffc75f" if not look.get("out") else "#6f6a92")
+    if look.get("out"):
+        _candlelight(c, t)
+
+
+def parking(c, t, look, cam):
+    """An empty car park at the edge of the town."""
+    from .things import car                                                 # things.py draws with this module's helpers
+    _sky(c, t, look, cam, orb=(1450, 260, 84))
+    _ridge(c, 640, 4, cam * .1, 26, look["mid"], 34)
+    for k, x in _repeat(cam, 210, .3):
+        h = random.Random(k * 5).uniform(80, 230)
+        _box(c, x, 760 - h, 180, h + 60, (look["mid"][0], look["mid"][2], d_mix(look["mid"][0], "#ffffff", .15)), .3)
+        for i in range(int(h // 60)):
+            _window_light(c, x + 34, 784 - h + i * 56, 34, 24, look, (k + i) % 3 > 0)
+    c.rectangle(0, 800, d.W, 300)
+    fill(c, d_mix("#5a5f86", look["edge"], .15 + .4 * look["star"]))
+    c.rectangle(0, 800, d.W, 10)
+    fill(c, d_mix("#8f95ba", look["edge"], .3 * look["star"]))
+    for i in range(-1, 8):                                                  # the painted bays
+        d.poly(c, [(i * 290 + 60, 826), (i * 290 + 76, 826), (i * 290 + 24, 1000), (i * 290, 1000)])
+        fill(c, "#ffffff", .5)
+    for x in (330, 1590):
+        limb(c, [(x, 830), (x, 330), (x + 90, 300)], 13, look["edge"])
+        _glow(c, x + 96, 318, 300, "#ffe9a8", .12 + .45 * look["star"])
+        d.rrect(c, x + 60, 294, 84, 22, 10)
+        fill(c, "#ffe9a8")
+    if (look.get("cars") or (None,))[0]:
+        c.save()
+        c.translate(960, 850)
+        c.scale(1.15, 1.15)
+        car(c, t, look["cars"][0], running=False)
+        c.restore()
+
+
+def station(c, t, look, cam):
+    """A gas station of a small town, as it looked fifty years ago."""
+    _sky(c, t, look, cam, orb=(330, 230, 90))
+    _ridge(c, 640, 4, cam * .1, 60, look["far"], 40)
+    crest = _ridge(c, 730, 9, cam * .2, 30, look["near"], 34)
+    for x in (90, 250, 640, 1830):
+        _pine(c, x, crest(x) + 40, 1.0, look["tree"], t)
+    dim = .42 * look["star"]
+
+    def tone(*cols):
+        return tuple(d_mix(v, look["sky"][0], dim) for v in cols)
+    _box(c, 1010, 520, 720, 330, tone("#fff0d8", "#dcc3a8", "#ffffff"), .18)
+    _box(c, 990, 480, 760, 52, tone("#e4572e", "#b23a48", "#ff9558"), .18)
+    _window_light(c, 1060, 600, 250, 130, look)
+    d.rrect(c, 1400, 590, 250, 260, 8)
+    fill(c, *tone("#2f6f8f"))
+    for i in range(4):
+        c.rectangle(1400, 640 + i * 52, 250, 6)
+        fill(c, *tone("#23536f"))
+    _box(c, 330, 430, 620, 44, tone("#e4572e", "#b23a48", "#ff9558"), .1, 10)     # the roof over the pumps
+    for x in (390, 860):
+        _box(c, x, 470, 26, 390, tone("#fff0d8", "#dcc3a8", "#ffffff"), .3)
+    for x in (520, 690):
+        _box(c, x, 640, 92, 220, tone("#e23d46", "#a8263f", "#ff8078"), .24, 14)
+        d.circle(c, x + 46, 622, 36)
+        fill(c, "#fff3b8")
+        d.rrect(c, x + 14, 668, 64, 50, 6)
+        fill(c, "#fff0d8")
+        c.move_to(x + 90, 720)
+        c.curve_to(x + 140, 760, x + 128, 830, x + 92, 800)
+        d.stroke(c, rgb("#2a1a55"), 9)
+    c.rectangle(0, 850, d.W, 240)
+    fill(c, look["path"][1])
+    c.rectangle(0, 850, d.W, 12)
+    fill(c, d_mix(look["path"][0], "#ffffff", .3))
+    c.rectangle(0, 1000, d.W, 90)
+    fill(c, look["path"][3])
+
+
 PLACES = {"home": home, "street": street, "shop": shop, "office": office, "countryside": countryside, "ocean": ocean,
           "seabed": seabed, "space": space, "bedroom": bedroom, "lab": lab, "studio": studio, "ice": ice, "mind": mind,
-          "oldcity": oldcity, "valley": valley, "savanna": savanna, "cave": cave, "tundra": tundra, "village": village, "shore": shore, "suburb": suburb}
+          "oldcity": oldcity, "valley": valley, "savanna": savanna, "cave": cave, "tundra": tundra, "village": village, "shore": shore, "suburb": suburb,
+          "kitchen": kitchen, "parking": parking, "station": station}
 FOOT = {**dict.fromkeys(INDOORS, "#4a2838"), "mind": "#2f1456"}         # below the frame in a Short; others: the look
 
 
@@ -1389,7 +1498,7 @@ def background(c, t, kind):
 
 def setting(spec):
     """(place, time) of a scene's backdrop; place is None for the calm chart backdrop."""
-    if spec["type"] == "story":
+    if spec["type"] in ("story", "world"):
         return spec["place"], spec.get("time", "sunset")
     return KIND_TIME.get(spec["_kind"], (None, "sunset"))
 
