@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.30.0 - 2026-12-28
+
+### Added
+- `actor` for films: people with joints (`person`) who go from pose to pose by themselves (25 poses), walk, run and tiptoe, sit on furniture, hold
+  things, tremble, and show ten moods. Thirteen people with their own hair, clothes and colours.
+
 ## 0.29.0 - 2026-12-28
 
 ### Added
