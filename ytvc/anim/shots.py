@@ -143,20 +143,9 @@ def _bed(c, t, spec, look, closed):
     c.restore()
 
 
-def _behind_the_wheel(c, t, spec, look, closed):
-    """Somebody sitting in a car, seen through the windscreen: at night, or by day with another tone."""
-    _ground(c, spec.get("tone", "navy"), 960, 420, 1300)
-    for q in (-1, 1) if spec.get("tone", "navy") == "navy" else ():          # lit windows of the houses behind, by night
-        for i, (x, y) in enumerate(((620, 250), (760, 250), (620, 380), (880, 330))):
-            c.rectangle(960 + q * x - 34, y, 68, 58)
-            fill(c, "#ffd27a", .5 if i % 2 else .22)
-    d.rrect(c, 640, 250, 640, 900, 120)                                      # the seat
-    fill(c, "#2a1f3f")
-    d.rrect(c, 770, 150, 380, 240, 80)
-    fill(c, "#352850")
-    faces.bust(c, 960, 500, 1.75, spec["who"], spec.get("wear"), 5 * math.sin(t * 1.4), mood=spec.get("mood", "calm"),
-               tired=spec.get("tired", 0), look=look, closed=closed, tilt=.02 * math.sin(t * .8) + (.05 if spec.get("mood") == "sad" else 0))
-    parts.glow(c, 960, 900, 460, "#8fc4ff", .22 + .02 * math.sin(t * 5))     # the light of a phone in the lap
+def _wheel(c, t, spec):
+    """The wheel with the driver's hands on it, and the light of a phone in the lap."""
+    parts.glow(c, 960, 900, 460, "#8fc4ff", .22 + .02 * math.sin(t * 5))
     c.save()                                                                 # the wheel
     c.translate(960, 1050)
     c.scale(1, .82)
@@ -172,6 +161,23 @@ def _behind_the_wheel(c, t, spec, look, closed):
     for q in (-1, 1):                                                        # hands on the wheel
         d.circle(c, 960 + q * 262, 930, 46)
         fill(c, faces.skin_of(spec["who"], spec.get("tired", 0))[0 if q > 0 else 1])
+
+
+def _behind_the_wheel(c, t, spec, look, closed):
+    """Somebody sitting in a car, seen through the windscreen: at night, or by day with another tone. "wheel": false is a passenger."""
+    _ground(c, spec.get("tone", "navy"), 960, 420, 1300)
+    for q in (-1, 1) if spec.get("tone", "navy") == "navy" else ():          # lit windows of the houses behind, by night
+        for i, (x, y) in enumerate(((620, 250), (760, 250), (620, 380), (880, 330))):
+            c.rectangle(960 + q * x - 34, y, 68, 58)
+            fill(c, "#ffd27a", .5 if i % 2 else .22)
+    d.rrect(c, 640, 250, 640, 900, 120)                                      # the seat
+    fill(c, "#2a1f3f")
+    d.rrect(c, 770, 150, 380, 240, 80)
+    fill(c, "#352850")
+    faces.bust(c, 960, 500, 1.75, spec["who"], spec.get("wear"), 5 * math.sin(t * 1.4), mood=spec.get("mood", "calm"),
+               tired=spec.get("tired", 0), look=look, closed=closed, tilt=.02 * math.sin(t * .8) + (.05 if spec.get("mood") == "sad" else 0))
+    if spec.get("wheel", True):
+        _wheel(c, t, spec)
     frame = "#4b1428" if spec.get("wear") != "yellow" else "#8a6420"
     d.poly(c, [(0, 0), (1920, 0), (1920, 96), (0, 96)])                      # roof and pillars
     fill(c, frame)
