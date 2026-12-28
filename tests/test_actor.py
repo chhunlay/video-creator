@@ -8,7 +8,7 @@ from ytvc.anim import actor
 def drawn(**kw):
     surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, 500, 500)
     c = cairo.Context(surface)
-    args = dict(x=250, y=440, s=.5, who="mara", t=1.0, shadow=False, glow=False)
+    args = dict(x=250, y=440, s=.5, who="mara", t=1.0, shadow=False)
     args.update(kw)
     actor.person(c, **args)
     data, stride = bytes(surface.get_data()), surface.get_stride()
