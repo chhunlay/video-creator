@@ -7,7 +7,7 @@ from functools import lru_cache
 import cairo
 from PIL import Image, ImageFilter
 
-from . import draw as d
+from . import draw as d, move
 from .cast import blob, d_mix, fill, limb, rgb
 
 sin, cos, TAU = math.sin, math.cos, 2 * math.pi
@@ -167,7 +167,8 @@ def _place(c, surf, x, y, a, scale=1.0):
 
 def near(c, t, kind="rocks", col="#05020f", a=.94, seed=1, blur=26, sway=1.0):
     """Dark blurred shapes at the corners, close to the camera: we look past them into the scene. `kind`: rocks, kelp, leaves or branches."""
-    _place(c, _near(kind, col, seed, blur), -PAD + 34 * sway * sin(t * .23 + seed), -PAD + 20 * sway * cos(t * .19 + seed), a)
+    dx, dy = move.shift(.9)                                                   # closer than the scene, so the camera moves it more
+    _place(c, _near(kind, col, seed, blur), -PAD + 44 * sway * sin(t * .5 + seed) + max(-90, min(90, dx)), -PAD + 26 * sway * cos(t * .41 + seed) + max(-90, min(90, dy)), a)
 
 
 @lru_cache(maxsize=24)
@@ -178,12 +179,12 @@ def _disc(col):
     return _soften(paint, 14, 200, 200)
 
 
-def bokeh(c, t, cols=("#7fe8ff", "#c98aff"), n=9, seed=4, a=.22, rise=22):
+def bokeh(c, t, cols=("#7fe8ff", "#c98aff"), n=9, seed=4, a=.22, rise=46):
     """A few large soft lights floating between us and the scene."""
     rnd = random.Random(seed)
     for i in range(n):
         s, x0, y0 = rnd.uniform(.35, 1.25), rnd.uniform(-100, d.W), rnd.uniform(0, d.H + 300)
-        x = x0 + 50 * sin(t * .3 + i)
+        x = x0 + 80 * sin(t * .4 + i) + move.shift(1.4 * s)[0]
         y = (y0 - t * rise * s) % (d.H + 300) - 200
         _place(c, _disc(cols[i % len(cols)]), x, y, a * (.6 + .4 * sin(t * .8 + i * 2)), s)
 

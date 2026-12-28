@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.29.0 - 2026-12-28
+
+### Added
+- `move` for films: a camera that glides without resting and follows the spoken words, own `camera` stops, and whip moves between shots
+  (`enter`, `leave`).
+- `move.still` keeps gauges in place, and labels stay whole when the camera comes close.
+- Schools of fish far away, sparks in the dark, and large flakes close to the camera.
+
+### Changed
+- The submarine and the sea animals breathe, drift, rock and react to the key words.
+- Blurred shapes near the camera move more than the scene behind them.
+
 ## 0.28.0 - 2026-12-28
 
 ### Added

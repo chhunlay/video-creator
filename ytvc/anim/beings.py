@@ -3,7 +3,7 @@ import math
 
 import cairo
 
-from . import draw as d, faces, light, parts, things
+from . import draw as d, faces, light, move, parts, things
 from .cast import d_mix, fill, limb, rgb
 
 INK = "#1b0b33"
@@ -45,7 +45,13 @@ def ground(c, inner, outer, x=960, y=540, r=1150):
     c.paint()
     warm, cold = light.turned(inner, 48, .06), light.turned(inner, -38, .05)
     light.air(d_mix(light.turned(inner, -30, .3), "#ffffff", .45), outer, .6)
-    light.wash(c, (d.W + 60, d.H + 80, 1050, warm, .50), (-60, -80, 1000, cold, .46))
+    t = move.now()
+    light.wash(c, (d.W + 60 - 130 * math.sin(t * .31), d.H + 80, 1050, warm, .50), (-60 + 130 * math.sin(t * .27), -80, 1000, cold, .46))
+    for i in range(34):                                                       # dust in the light
+        near_ = .35 + (i * 37 % 65) / 100
+        px, py = (i * 577 + t * 34 * near_ + 24 * math.sin(t * .7 + i)) % (d.W + 40) - 20, (i * 311 - t * 26 * near_) % (d.H + 40) - 20
+        d.circle(c, px, py, 4.4 * near_)
+        fill(c, light.air()["rim"], .05 + .15 * near_)
 
 
 def tag(c, s, x, y, k, size=42, col="#8a1fb0", point="down"):
@@ -53,8 +59,9 @@ def tag(c, s, x, y, k, size=42, col="#8a1fb0", point="down"):
     if k <= .01:
         return
     w, h = d.text_width(s, size) / 2 + size * .55, size * .82
+    dx, dy = move.keep_in(c, x, y, w, h)
     c.save()
-    c.translate(x, y)
+    c.translate(x + dx, y + dy)
     c.scale(k, k)
     c.rectangle(-w, -h, 2 * w, 2 * h)
     fill(c, col)

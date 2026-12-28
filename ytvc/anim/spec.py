@@ -34,6 +34,7 @@ THINGS = ("brain", "alarm", "cells", "hourglass", "coffee", "drink", "keys", "co
           "whitecar", "pool", "elevator", "hospital", "woodpile", "pinnedcoat",
           "bills", "jar", "calculator")                      # what an "idea" or "split" can show besides the icons
 LAMP_PLACES = ("home", "kitchen", "bedroom", "street", "cave")      # where "lights": false can be a power cut, or a fire that is out
+WAYS = ("down", "up", "right", "left")                 # the ways the camera can whip from one film shot to the next
 BOLD_ONLY = ("story", "world", "face", "idea", "split", "alone", "film")
 VIEWS, FRAMES = ("wide", "table"), ("window", "leaves", "car")       # of a "world"
 CAMERA = ("push", "pull", "left", "right", "still")
@@ -68,7 +69,7 @@ TYPES = {
     "idea": (("thing",), ("label", "tone", "title"), None, None),
     "split": (("items",), ("title",), ("thing", "who", "mood", "tired", "wear", "tone", "label", "at"), (2, 3)),
     "alone": (("who",), ("mood", "tired", "do", "holds", "wear", "eyes", "title"), None, None),
-    "film": (("file", "shot"), (), None, None),
+    "film": (("file", "shot"), ("camera", "enter", "leave"), None, None),
 }
 ITEM_NEEDS = {"icons": ("icon",), "flow": ("icon",), "compare": ("label",), "bars": ("label", "value"),
               "pie": ("label", "value"), "timeline": ("label",)}
@@ -329,12 +330,24 @@ def _story(spec, where):
 
 
 def _film(spec, where):
-    """Checks a "film": the name of a script in the story folder and of the shot in it."""
+    """Checks a "film": the name of a script in the story folder, the shot in it, and how the camera moves."""
     file = spec["file"]
     if not isinstance(file, str) or not re.fullmatch(r"(?:[\w -]+/)*[A-Za-z_]\w*\.py", file):
         raise PackError(f"{where}: \"file\" must be a script in the story folder, like \"Animation/part1.py\".")
     if not isinstance(spec["shot"], str) or not re.fullmatch(r"[a-z]\w*", spec["shot"]):
         raise PackError(f"{where}: \"shot\" must be the name of a function in {file}.")
+    for key in ("enter", "leave"):
+        if spec.get(key) is not None and spec[key] not in WAYS:
+            raise PackError(f"{where}: \"{key}\" must be one of {', '.join(WAYS)}.")
+    stops = spec.get("camera")
+    if stops is None or stops is False:
+        return
+    if not isinstance(stops, list) or not stops:
+        raise PackError(f"{where}: \"camera\" must be a list of [words, zoom, x, y], or false for a camera that stands still.")
+    for stop in stops:
+        if not isinstance(stop, (list, tuple)) or len(stop) != 4 or not (stop[0] is None or isinstance(stop[0], str)) \
+                or any(isinstance(v, bool) or not isinstance(v, (int, float)) for v in stop[1:]) or not 1 <= stop[1] <= 6:
+            raise PackError(f"{where}: a camera stop is [words or null, zoom from 1 to 6, x, y], not {stop}.")
 
 
 def validate(spec, where, style="classic"):

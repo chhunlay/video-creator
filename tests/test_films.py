@@ -9,7 +9,7 @@ np = pytest.importorskip("numpy")
 import cairo  # noqa: E402
 
 from ytvc import audio, media, outputs, sounds, story  # noqa: E402
-from ytvc.anim import beings, draw as d, film, light, render, sea, spec, tiles  # noqa: E402
+from ytvc.anim import beings, draw as d, film, light, move, render, sea, spec, tiles  # noqa: E402
 from ytvc.errors import PackError  # noqa: E402
 from ytvc.timeline import Layout  # noqa: E402
 from ytvc.transcript import Word  # noqa: E402
@@ -219,3 +219,81 @@ def floor(c, t, dur, at):
 
 def test_the_light_changes_with_the_depth():
     assert len({sea.lights(m) for m in (0, 100, 500, 2000, 5000, 10935)}) == 6 and sea.lights(20000) == sea.lights(10935)
+
+
+# ---- movement
+def corners(z, x, y):
+    c = cairo.Context(cairo.ImageSurface(cairo.FORMAT_ARGB32, 8, 8))
+    move.look(c, z, x, y)
+    m = c.get_matrix()
+    return m.transform_point(0, 0), m.transform_point(d.W, d.H)
+
+
+@pytest.mark.parametrize("seed", range(12))
+@pytest.mark.parametrize("marks", ((), (2.0, 3.5, 9.0), (.9, 13.0)))
+def test_the_camera_never_shows_the_edge_and_never_rests(seed, marks):
+    stops = move.camera(None, 14, marks, None, seed)
+    places = [move.glide(i / 30, stops) for i in range(14 * 30)]
+    for z, x, y in places[::10]:
+        (x0, y0), (x1, y1) = corners(z, x, y)
+        assert x0 <= .01 and y0 <= .01 and x1 >= d.W - .01 and y1 >= d.H - .01
+    jumps = [abs(a[n] - b[n]) for a, b in zip(places, places[1:]) for n in (1, 2)]
+    assert max(jumps) < 8
+    assert all(max(abs(places[i][n] - places[i + 45][n]) for n in (1, 2)) > 1 for i in range(0, len(places) - 45, 15))
+
+
+def test_the_camera_stops_on_the_spoken_words():
+    at = film.Moment((("deep", 2.0), ("sea", 5.0)), 0)
+    stops = move.camera(at, 10, (), [(None, 1.0, 960, 540), ("deep", 2.0, 500, 400), ("sea", 1.5, 900, 500)])
+    assert move.glide(2.0, stops) == pytest.approx((2.0, 500, 400)) and move.glide(5.0, stops) == pytest.approx((1.5, 900, 500))
+
+
+def moving(folder, body, **extra):
+    root, _ = folder
+    name = f"move_{root.name}"
+    (root / "Animation" / f"{name}.py").write_text("from ytvc.anim import beings, draw as d, move, sea\ndef go(c, t, dur, at):\n" + body)
+    spec_ = dict({"type": "film", "file": f"Animation/{name}.py", "shot": "go"}, **extra)
+    spec.validate(spec_, "Scene 1", "bold")
+    ready = film.prepare(spec_, root, WORDS, 0, 0, 30)
+    return lambda t: render.draw_frame((ready, 4, [], t))
+
+
+def test_a_gauge_stays_where_it_is_while_the_scene_moves(folder):
+    at = moving(folder, """    with move.still(c):
+        c.rectangle(100, 100, 50, 50); d.fill(c, (1, 0, 0))
+""")
+    assert at(.5) == at(3)
+
+
+def test_the_camera_can_stand_still(folder):
+    body = "    c.rectangle(100, 100, 50, 50); d.fill(c, (1, 0, 0))\n"
+    assert moving(folder, body, camera=False)(.5) == moving(folder, body, camera=False)(3)
+    assert moving(folder, body)(.5) != moving(folder, body)(3)
+
+
+@pytest.mark.parametrize("way", move.WAYS)
+def test_a_whip_fills_the_whole_picture(folder, way):
+    at = moving(folder, "    c.set_source_rgb(1, 1, 1); c.paint()\n", enter=way, leave=way)
+    for t in (0, .1, 3.9, 3.99):
+        assert min(at(t)[::997 * 4]) > 240
+
+
+def test_a_label_stays_whole_when_the_camera_comes_close(folder):
+    at = moving(folder, "    beings.tag(c, 'Edge', 180, 540, 1, 60, '#ff0000', None)\n", camera=[[None, 1.6, 1200, 540]])
+    data = at(1)
+    row = [data[4 * (540 * 1920 + x) + 2] for x in range(1920)]
+    assert row[0] == 0 and any(v > 200 for v in row)
+
+
+@pytest.mark.parametrize("wrong", ({"enter": "sideways"}, {"camera": []}, {"camera": [[None, .5, 960, 540]]}, {"camera": [["deep", 1.2, 960]]}, {"camera": "fast"}))
+def test_a_wrong_camera_is_explained(wrong):
+    with pytest.raises(PackError, match="Scene 1"):
+        spec.validate(dict({"type": "film", "file": "Animation/a.py", "shot": "go"}, **wrong), "Scene 1", "bold")
+
+
+def test_bodies_react_after_a_beat_and_calm_down():
+    move._now["beats"] = (1.0,)
+    try:
+        assert move.kick(.9) == 0 and max(move.kick(1 + i / 30) for i in range(12)) > .4 and abs(move.kick(2.3)) < .01
+    finally:
+        move._now["beats"] = ()
