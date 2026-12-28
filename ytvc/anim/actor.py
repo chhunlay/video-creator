@@ -1,28 +1,34 @@
-"""People with joints: they go from one pose to the next, land on the ground by themselves, and show what they feel."""
+"""People with joints, in the clothes and with the faces of the cast: they go from one pose to the next, land on the ground by themselves, and show what they feel."""
 import math
 
 from . import draw as d, faces, light, move
-from .cast import blob, d_mix, fill, limb, rgb
+from .cast import _hair_back, _hair_front, blob, d_mix, fill, limb, rgb, solid
 
 sin, cos, pi = math.sin, math.cos, math.pi
-UPPER, FORE, THIGH, SHIN, BACK, NECK = 78, 72, 98, 96, 150, 66                 # lengths at scale 1; a person is about 520 tall
-INK = "#24103a"
+UPPER, FORE, THIGH, SHIN, BACK, NECK = 76, 70, 94, 92, 150, 66                 # lengths at scale 1; a person is about 520 tall
+INK = "#1f0c30"
 
-# skin, hair, hairstyle, top, legs, shoes, and what makes this person easy to know again
+
+def _look(coat, leg, skin, hair, style, **more):
+    """coat: (base, shadow, light); leg: (far, near, light); skin: (base, light); hair: (base, light); style: whose hair of the cast."""
+    return dict(coat=coat, leg=leg, skin=skin, hair=hair, style=style, **{"shoe": "#2a0f3d", "sole": "#ffd9a8", "hem": 28, "wide": 66, **more})
+
+
+BROWN, DARK, TAN, LIGHT, PEACH = ("#8d4f3a", "#a9654a"), ("#7a4432", "#94583f"), ("#c9764f", "#e0915f"), ("#f0b08a", "#ffcba6"), ("#f2a57c", "#ffc09a")
 LOOKS = {
-    "mara": dict(skin="#d99a72", hair="#4a2b3f", style="bun", top="#5f86c9", legs="#33406f", shoe="#f0e6d6"),
-    "tom": dict(skin="#f0bd98", hair="#c9622f", style="short", top="#3fa88a", legs="#5b4a6f", shoe="#fff0d8", glasses=True),
-    "zoe": dict(skin="#8f5a42", hair="#2a1730", style="puffs", top="#ffb52e", legs="#3f5fb0", shoe="#ff6f7f"),
-    "ravi": dict(skin="#b87850", hair="#1f1430", style="short", top="#7a5fc0", legs="#2f3a5f", shoe="#e8e6f7", beard=True),
-    "sam": dict(skin="#e6ab84", hair="#8f94a8", style="short", top="#6f8a4f", legs="#4a4038", shoe="#5a3a2a"),
-    "ines": dict(skin="#c98560", hair="#3a1a2a", style="long", top="#f0506f", legs="#4a2f6f", shoe="#ffd45c"),
-    "ben": dict(skin="#f2c4a2", hair="#6b4326", style="messy", top="#e8794a", legs="#3a5a80", shoe="#fff0d8"),
-    "lin": dict(skin="#efc09a", hair="#1c1530", style="bob", top="#8fd0c0", legs="#3a3560", shoe="#e4304f"),
-    "ada": dict(skin="#a56a4a", hair="#5a2a1f", style="long", top="#d9a8e8", legs="#5f6fb0", shoe="#fff0d8"),
-    "nora": dict(skin="#f0b894", hair="#d9402f", style="bob", top="#2f9ab0", legs="#2f2a55", shoe="#ffc14d"),
-    "omar": dict(skin="#8a5540", hair="#1a1028", style="curly", top="#c9b04a", legs="#3f3a5a", shoe="#d6deee"),
-    "kim": dict(skin="#e0a580", hair="#6f4fa8", style="bun", top="#7fb0e8", legs="#6b3f5f", shoe="#fff0d8"),
-    "guide": dict(skin="#c98a63", hair="#f2f0ff", style="short", top="#8a1fb0", legs="#2a1f4f", shoe="#ffd45c", scarf="#ffd45c"),
+    "mara": _look(("#f2a93b", "#d47a2c", "#ffd672"), ("#7a2350", "#a5325f", "#e0658a"), BROWN, ("#24103a", "#4a2370"), "woman", hem=60, wide=72, belt="#c42f6b"),
+    "tom": _look(("#e4572e", "#b23a48", "#ff9558"), ("#1d2b5e", "#2c4488", "#5b84d6"), TAN, ("#2a1433", "#4b2458"), "man", shirt="#fff0d8"),
+    "zoe": _look(("#ff7f9f", "#d9557f", "#ffb0c2"), ("#3a2f6e", "#574a9e", "#8f82da"), BROWN, ("#2a1433", "#5a2f62"), "girl", hem=50, wide=72, shoe="#7a4fb0", sole="#ffffff"),
+    "ravi": _look(("#8a5fc0", "#653f98", "#b793e6"), ("#2a2456", "#40387c", "#6f66b8"), ("#d99468", "#efb080"), ("#3a241c", "#6a4632"), "scholar", beard=True, shoe="#5a3320", sole="#c98a62"),
+    "sam": _look(("#5f9a55", "#43763f", "#93c97f"), ("#3a3560", "#544d85", "#8179bb"), ("#eba47c", "#ffc49a"), ("#a9a4c4", "#d8d4ec"), "scientist"),
+    "ines": _look(("#d8433f", "#a52c45", "#ff8468"), ("#2b1a55", "#3d2a78", "#7a4fb0"), TAN, ("#24103a", "#4a2370"), "lady", long=True, hem=44, wide=70),
+    "ben": _look(("#3f7be0", "#2c50b0", "#7fb4ff"), ("#2b3a6b", "#40589c", "#7d9ae0"), LIGHT, ("#7a3420", "#b4552e"), "teen", shirt="#ffffff", shoe="#f4efff", sole="#c42f4b"),
+    "lin": _look(("#58bfa6", "#3a9484", "#9fe8d2"), ("#33305f", "#4a4688", "#7a74c4"), LIGHT, ("#1c1230", "#54407c"), "host", bob=True, hem=44, wide=70, shoe="#c42f4b"),
+    "ada": _look(("#b98ae0", "#8f62ba", "#dcbcf6"), ("#3f4f86", "#5a6fb4", "#8fa6e4"), DARK, ("#3a1a22", "#6e3640"), "lady", hem=60, wide=74),
+    "nora": _look(("#1f9aa8", "#17707f", "#66d6da"), ("#2b2a5a", "#3f3f80", "#6e70c0"), PEACH, ("#b8432a", "#e4713c"), "woman", bob=True, hem=36, shoe="#d98a2a"),
+    "omar": _look(("#a8b545", "#7f8a30", "#d6e07a"), ("#2a3052", "#40497a", "#6f7ab4"), DARK, ("#1c1230", "#43306a"), "scholar", shoe="#e8e6f7", sole="#8f88b8"),
+    "kim": _look(("#6fa8e0", "#4a7fba", "#a9d6fa"), ("#5a2f5f", "#7f4585", "#b070b8"), ("#e8a87c", "#ffc79c"), ("#3a2030", "#6a4052"), "neighbor", shoe="#6b4a38", sole="#c9a27a"),
+    "guide": _look(("#1f8f86", "#176b70", "#5fd6a8"), ("#2b1a55", "#3d2a78", "#7a4fb0"), ("#f08a68", "#ffa582"), ("#f7f2ff", "#cfc3ea"), "elder", white=True, sole="#ff9a5c", scarf="#ff9a3c"),
 }
 
 
@@ -98,7 +104,7 @@ def _end(x, y, a, ln):
 
 
 def person(c, x, y, s, who, t, keys="stand", mood="calm", left=False, gait=None, pace=1.0, seat=104, look=(0, 0), talk=False, near=None, tint=None,
-           shake=0.0, shadow=True, glow=True):
+           shake=0.0, shadow=True):
     """
     Draws somebody whose lowest point stands on y.
 
@@ -112,7 +118,6 @@ def person(c, x, y, s, who, t, keys="stand", mood="calm", left=False, gait=None,
     near (callable): Draws what the front hand holds, called with (c) at the hand.
     tint (tuple): (colour, 0-1): the light of the room on the whole person.
     shake (float): 0-1, trembling.
-    glow (bool): Give the body the bright edge of the scene's light.
     """
     lean, tilt, nu, nf, fu, ff, lt, ls, bt, bs, roll, shrug = pose_at(t, keys)
     bob = 0.0
@@ -145,7 +150,7 @@ def person(c, x, y, s, who, t, keys="stand", mood="calm", left=False, gait=None,
     sh1, sh2 = (neck[0] + 8, neck[1] + 22 - lift), (neck[0] - 12, neck[1] + 24 - lift)
     el1, el2 = _end(*sh1, nu, UPPER), _end(*sh2, fu, UPPER)
     ha1, ha2 = _end(*el1, nf, FORE), _end(*el2, ff, FORE)
-    points = ((hip, 40), (knee1, 20), (knee2, 20), (foot1, 13), (foot2, 13), (neck, 46))
+    points = ((hip, 40), (knee1, 20), (knee2, 20), (foot1, 14 + 7 * abs(sin(ls))), (foot2, 14 + 7 * abs(sin(bs))), (neck, 46))
     cr, sr = cos(roll), sin(roll)
     low = max(px * sr + py * cr + r for (px, py), r in points)
     high = _seat(t, keys, seat)
@@ -163,164 +168,151 @@ def person(c, x, y, s, who, t, keys="stand", mood="calm", left=False, gait=None,
     c.translate(0, -low + bob)
     c.rotate(roll)
 
-    def body(c):
+    if tint:
         c.push_group()
-        skin, dark = p["skin"], d_mix(p["skin"], "#5a1f4a", .30)
-        top, shade = p["top"], d_mix(p["top"], "#1f1050", .34)
-        legs, legs2 = p["legs"], d_mix(p["legs"], "#0f0830", .38)
-        limb(c, [sh2, el2], 31, shade)                                        # far arm
-        limb(c, [el2, ha2], 25, shade)
-        d.circle(c, *ha2, 16)
-        fill(c, dark)
-        for knee, foot, sa, col in ((knee2, foot2, bs, legs2), (knee1, foot1, ls, legs)):
-            limb(c, [(-8 if col == legs2 else 6, -2), knee], 44, col)
-            limb(c, [knee, foot], 33, col)
-            c.save()
-            c.translate(*foot)
-            c.rotate(-sa * .55 - roll * .1)
-            blob(c, [(-17, -10), (8, -14), (40, 2), (38, 13), (-18, 13)])
-            fill(c, p["shoe"] if col == legs else d_mix(p["shoe"], "#1f1050", .35))
-            c.restore()
-        c.save()                                                              # the trunk bends with the lean
-        c.rotate(lean)
-        blob(c, [(-34, -BACK + 4), (26, -BACK), (50, -BACK + 30), (50, -50), (46, 18), (0, 30), (-46, 18), (-50, -50), (-50, -BACK + 34)])
-        fill(c, top)
-        blob(c, [(-34, -BACK + 6), (-14, -BACK + 10), (-24, -70), (-18, 24), (-46, 18), (-50, -50), (-50, -BACK + 34)])
-        fill(c, shade)
-        if p.get("scarf"):
-            blob(c, [(-34, -BACK - 6), (30, -BACK - 10), (40, -BACK + 14), (-30, -BACK + 20)])
-            fill(c, p["scarf"])
-            limb(c, [(-26, -BACK + 10), (-48 - 5 * sin(t * 3), -BACK + 70)], 18, p["scarf"])
-        c.restore()
-        limb(c, [neck, (neck[0] + 8 * sin(lean), neck[1] - 20)], 26, dark)
+    (coat, shade, bright), (far_leg, leg, leg_light), skin = p["coat"], p["leg"], p["skin"][0]
+    dark_skin = d_mix(skin, "#5a1f4a", .22)
+    limb(c, [sh2, el2, ha2], 33, shade)                                       # far arm
+    d.circle(c, *ha2, 17)
+    fill(c, dark_skin)
+    for x0, knee, foot, sa, near_ in ((-8, knee2, foot2, bs, False), (6, knee1, foot1, ls, True)):
+        limb(c, [(x0, -2), knee, foot], 41, leg if near_ else far_leg)
+        if near_:
+            limb(c, [(x0 + 9, 4), (knee[0] + 9, knee[1]), (foot[0] + 8, foot[1] - 14)], 11, leg_light)
         c.save()
-        c.translate(neck[0] + NECK * sin(lean + tilt * .5) + 4, neck[1] - NECK * cos(lean + tilt * .5) + lift * .4)
-        c.rotate(lean * .45 + tilt * .8)
-        _head(c, p, who, t, mood, look, talk)
+        c.translate(*foot)
+        c.rotate(-sa * .55 - roll * .1)
+        blob(c, [(-26, -20), (16, -22), (50, 0), (48, 14), (-26, 14)])
+        fill(c, p["shoe"])
+        c.rectangle(-23, 7, 69, 7)
+        fill(c, p["sole"])
         c.restore()
-        if near:
-            c.save()
-            c.translate(*ha1)
-            c.rotate(-roll)
-            near(c)
-            c.restore()
-        limb(c, [sh1, el1], 33, d_mix(top, "#ffffff", .10))                   # near arm, over everything
-        limb(c, [el1, ha1], 27, d_mix(top, "#ffffff", .10))
-        d.circle(c, *ha1, 17)
-        fill(c, skin)
-        if tint:
-            c.set_operator(light.cairo.OPERATOR_ATOP)
-            c.set_source_rgba(*rgb(tint[0]), tint[1])
-            c.paint()
+    c.save()                                                                  # the coat bends with the back
+    c.rotate(lean)
+    hem = p["hem"] - (p["hem"] - 14) * d.clamp(max(lt, bt) / 1.1)             # and gives way to the knees of somebody who sits
+    wide = p["wide"] - (p["wide"] - 60) * d.clamp(max(lt, bt) / 1.1)
+    shape = [(-44, -BACK - 8), (34, -BACK - 10), (56, -88), (wide, hem), (0, hem + 12), (-wide - 2, hem), (-62, -88)]
+    solid(c, shape, p["coat"], [(-24, -150), (-38, -50), (-36, 90)], [(32, -150), (48, -50), (52, 90)])
+    if p.get("shirt"):
+        blob(c, [(-4, -BACK - 14), (34, -BACK - 14), (40, -120), (23, -98), (4, -120)])
+        fill(c, p["shirt"])
+    if p.get("belt"):
+        c.save()
+        blob(c, shape)
+        c.clip()
+        c.rectangle(-90, -44, 190, 13)
+        fill(c, p["belt"])
+        c.restore()
+    if p.get("scarf"):
+        for i in range(3):
+            d.circle(c, 20 + i * 3, -104 + i * 38, 5.5)
+            fill(c, "#ffd27a")
+        limb(c, [(-16, -BACK - 4), (-26 - 4 * sin(t * 2), -BACK + 66)], 25, p["scarf"])
+        limb(c, [(-34, -BACK - 6), (30, -BACK - 8)], 25, p["scarf"])
+    c.restore()
+    limb(c, [neck, (neck[0] + 8 * sin(lean), neck[1] - 20)], 30, dark_skin)
+    c.save()
+    c.translate(neck[0] + NECK * sin(lean + tilt * .5) + 4, neck[1] - NECK * cos(lean + tilt * .5) + lift * .4)
+    c.rotate(lean * .45 + tilt * .8)
+    _head(c, p, who, t, mood, look, talk)
+    c.restore()
+    if near:
+        c.save()
+        c.translate(*ha1)
+        c.rotate(-roll)
+        near(c)
+        c.restore()
+    limb(c, [sh1, el1, ha1], 34, d_mix(coat, bright, .22))                    # near arm, over everything
+    limb(c, [(sh1[0] + 7, sh1[1] + 2), (el1[0] + 6, el1[1] - 2)], 9, bright)
+    d.circle(c, *ha1, 18)
+    fill(c, skin)
+    if tint:
+        c.set_operator(light.cairo.OPERATOR_ATOP)
+        c.set_source_rgba(*rgb(tint[0]), tint[1])
+        c.paint()
         c.pop_group_to_source()
         c.paint()
-    if glow and s >= .3:
-        light.lit(c, body, s)
-    else:
-        body(c)
     c.restore()
+
+
+HEAD = [(-46, -36), (6, -58), (50, -34), (52, 20), (20, 50), (-30, 44), (-52, 10)]
 
 
 def _head(c, p, who, t, mood, look, talk):
-    """The head, about 116 wide, turned a little to the front; its middle is (0, 0)."""
-    hair, hair2, skin = p["hair"], d_mix(p["hair"], "#ffffff", .16), p["skin"]
-    style, sway = p["style"], 3 * sin(t * 1.7)
-    if style == "long":
-        blob(c, [(-58, -40), (0, -70), (54, -30), (44, 40), (52 + sway, 104), (-10, 112), (-74 + sway, 100), (-66, 30)])
+    """The head of the cast, looking to the right: a clean face without shadows; its middle is (0, 0)."""
+    hair, sway, style = p["hair"][0], 3 * sin(t * 1.7), p["style"]
+    if p.get("long"):
+        blob(c, [(-60, -40), (0, -66), (20, -30), (0, 40), (6 + sway, 108), (-40, 118), (-84 + sway, 104), (-74, 30)])
         fill(c, hair)
-    elif style == "bun":
-        d.circle(c, -30 + sway * .4, -70, 29)
+    elif p.get("bob"):
+        blob(c, [(-62, -36), (0, -66), (14, -30), (0, 40), (-8, 58), (-52, 60), (-78, 40)])
         fill(c, hair)
-    elif style == "puffs":
-        for q in (-1, 1):
-            d.circle(c, q * 52 - 6 + sway * .4, -46, 34)
-            fill(c, hair)
-    elif style == "bob":
-        blob(c, [(-62, -30), (-4, -68), (56, -28), (58, 36), (40, 52), (-44, 56), (-68, 36)])
-        fill(c, hair)
-    faces.squircle(c, 0, 0, 52, 57, 2.3)
-    fill(c, skin)
-    faces.squircle(c, -44, 10, 13, 17)                                        # ear
-    fill(c, d_mix(skin, "#5a1f4a", .16))
-    c.save()
-    faces.squircle(c, 0, 0, 52, 57, 2.3)
-    c.clip()
-    blob(c, [(-60, -70), (-24, -70), (-34, 0), (-20, 70), (-60, 70)])
-    fill(c, "#7a2f5a", .16)
-    if p.get("beard"):
-        blob(c, [(-54, 10), (-22, 26), (12, 18), (38, 22), (54, 8), (50, 64), (-50, 64)])
-        fill(c, hair)
-    c.restore()
-    if style in ("short", "messy", "curly"):
-        blob(c, [(-58, 6), (-62, -34), (-30, -70), (22, -72), (54, -42), (50, -20), (16, -36), (-26, -28), (-40, 4)])
-        fill(c, hair)
-        if style == "messy":
-            for a in (-44, -22, 2, 26, 44):
-                d.poly(c, [(a - 13, -50), (a + 13, -52), (a + 8 + sway, -86 + abs(a) * .35)])
-                fill(c, hair)
-        elif style == "curly":
-            for i in range(7):
-                d.circle(c, -54 + i * 17, -44 - 22 * sin(pi * i / 6), 19)
-                fill(c, hair if i % 2 else hair2)
     else:
-        blob(c, [(-56, 10), (-60, -36), (-20, -68), (28, -66), (56, -34), (52, -4), (30, -34), (-14, -30), (-40, -6)])
+        _hair_back(c, p, style)
+    if style == "girl":
+        d.circle(c, -66, 16 + sway, 25)
         fill(c, hair)
-        blob(c, [(-34, -48), (0, -62), (30, -54), (8, -48)])
-        fill(c, hair2)
+    solid(c, HEAD, (p["skin"][0], p["skin"][0], p["skin"][1]), [(-200, 0)], [(42, -60), (46, 0), (34, 60)])
     _face(c, p, who, t, mood, look, talk)
+    _hair_front(c, p, style)
+
+
+BROWS = {"happy": (-30, -29), "calm": (-29, -28), "sad": (-34, -24), "worried": (-38, -26), "scared": (-42, -33), "angry": (-20, -32), "tired": (-28, -23),
+         "asleep": (-26, -23), "empty": (-28, -24), "wild": (-36, -42)}         # inner and outer end
+WIDE = {"scared": 1.34, "wild": 1.3, "worried": 1.12, "sad": .92, "tired": .95, "empty": .95}
 
 
 def _face(c, p, who, t, mood, look, talk):
-    ox, oy = 10 + 7 * look[0], 4 + 6 * look[1]
-    shut = 1.0 if mood == "asleep" else faces.blink(t + len(who) * 1.7, 0)
-    wide = {"scared": 1.32, "wild": 1.25, "tired": .62, "empty": .72, "sad": .85}.get(mood, 1.0)
-    for q in (-1, 1):
-        ex = ox + q * 20
-        if shut > .6:
-            c.move_to(ex - 8, oy)
-            c.curve_to(ex - 4, oy + 6, ex + 4, oy + 6, ex + 8, oy)
+    shut = mood == "asleep" or faces.blink(t + len(who) * 1.7, 0) > .5
+    wide = WIDE.get(mood, 1.0)
+    for ex in (12, 41):
+        if shut:
+            c.move_to(ex - 9, -7)
+            c.curve_to(ex - 4, -1, ex + 4, -1, ex + 9, -7)
             d.stroke(c, rgb(INK), 4.5)
             continue
-        if mood in ("scared", "wild", "worried"):
-            faces.squircle(c, ex, oy, 12.5 * min(wide, 1.2), 15 * wide, 2.2)
-            fill(c, "#fffdf6")
-            d.circle(c, ex + 3 * look[0], oy + 3 * look[1], 6.2 if mood == "scared" else 7.5)
-            fill(c, INK)
-        else:
-            faces.squircle(c, ex, oy, 6.8, 9.5 * wide * (1 - shut), 2.2)
-            fill(c, INK)
-            d.circle(c, ex + 2.4, oy - 3.4 * wide, 2.2)
-            fill(c, "#ffffff")
-        if mood in ("tired", "empty"):
-            c.move_to(ex - 10, oy + 14)
-            c.curve_to(ex - 4, oy + 18, ex + 4, oy + 18, ex + 10, oy + 14)
-            d.stroke(c, rgb("#7a3f6a"), 3, .55)
-    up, slope = {"happy": (-22, 0), "calm": (-19, 0), "sad": (-18, -5), "worried": (-26, -6), "scared": (-31, -5), "angry": (-15, 7), "tired": (-14, -3),
-                 "asleep": (-15, -1), "empty": (-15, -2), "wild": (-32, 3)}[mood]
-    for q in (-1, 1):
-        limb(c, [(ox + q * 11, oy + up + slope), (ox + q * 29, oy + up - slope)], 6, d_mix(p["hair"], INK, .35))
-    for q in (-1, 1):
-        d.circle(c, ox + q * 32, oy + 19, 9)
-        fill(c, "#ff6f5a", .30 if mood in ("happy", "wild", "angry") else .14)
+        d.circle(c, ex, -8, 10.8 * wide)
+        fill(c, "#ffffff")
+        d.circle(c, ex + 2.5 + 3 * look[0], -8 + 3 * look[1] + (1.5 if mood in ("sad", "empty") else 0), 4.8 if mood == "scared" else 6.2)
+        fill(c, INK)
+        if mood in ("tired", "empty"):                                        # a heavy lid in the colour of the skin
+            c.save()
+            d.circle(c, ex, -8, 10.8 * wide + 1)
+            c.clip()
+            c.rectangle(ex - 14, -24, 28, 13)
+            fill(c, d_mix(p["skin"][0], "#5a1f4a", .16))
+            c.restore()
+    inner, outer = BROWS[mood]
+    brow = p["hair"][1] if p.get("white") else p["hair"][0]
+    limb(c, [(2, outer), (20, inner)], 6.5, brow)
+    limb(c, [(34, inner), (50, outer)], 6.5, brow)
+    blob(c, [(42, -8), (64, -2), (62, 15), (42, 15)])                         # the nose
+    fill(c, d_mix(p["skin"][1], "#ff7a5a", .18))
+    d.circle(c, -2, 14, 9)
+    fill(c, "#ff5a6e", .28)
+    if p.get("white"):                                                        # a white beard
+        blob(c, [(-20, 12), (16, 18), (54, 14), (56, 44), (28, 76), (-10, 62)])
+        fill(c, p["hair"][0])
+    if p.get("beard"):
+        blob(c, [(-22, 14), (14, 22), (54, 16), (54, 40), (24, 62), (-14, 54)])
+        fill(c, p["hair"][0])
     if p.get("glasses"):
-        for q in (-1, 1):
-            d.circle(c, ox + q * 20, oy, 17)
-            d.stroke(c, rgb("#3a2355"), 4.5)
-        limb(c, [(ox - 3, oy - 2), (ox + 3, oy - 2)], 4.5, "#3a2355")
-    mx, my = ox + 1, oy + 31
-    if talk:
-        faces.squircle(c, mx, my, 9, 3 + 6 * abs(sin(t * 9.5) * sin(t * 4.3 + 1)))
+        for ex in (12, 41):
+            d.circle(c, ex, -8, 15)
+            d.stroke(c, rgb("#2a1a4a"), 4)
+        limb(c, [(-3, -9), (-34, -14)], 4, "#2a1a4a")
+    mx, my = 32, 31
+    if talk or mood == "scared":
+        o = 3 + 7 * abs(sin(t * 9) * sin(t * 5.3 + 1)) if talk else 9
+        faces.squircle(c, mx, my + 2, 11, max(3, o))
         fill(c, "#6b1f3a")
-    elif mood in ("happy", "wild"):
-        c.move_to(mx - 14, my - 4)
-        c.curve_to(mx - 8, my + (14 if mood == "wild" else 10), mx + 8, my + (14 if mood == "wild" else 10), mx + 14, my - 4)
+    elif mood == "wild":
+        c.move_to(mx - 15, my - 6)
+        c.curve_to(mx - 8, my + 15, mx + 10, my + 15, mx + 16, my - 8)
         c.close_path()
         fill(c, "#6b1f3a")
-    elif mood == "scared":
-        faces.squircle(c, mx, my + 2, 9, 11)
-        fill(c, "#6b1f3a")
     else:
-        bend = {"calm": 4, "sad": -9, "worried": -6, "angry": -5, "tired": -2, "asleep": 3, "empty": 0}[mood]
-        c.move_to(mx - 11, my + (0 if bend >= 0 else 3))
-        c.curve_to(mx - 5, my + bend, mx + 5, my + bend, mx + 11, my + (0 if bend >= 0 else 3))
-        d.stroke(c, rgb(INK), 5)
+        bend = {"happy": 10, "calm": 5, "sad": -8, "worried": -6, "angry": -5, "tired": -3, "asleep": 3, "empty": 0}[mood]
+        c.move_to(mx - 12, my - bend / 3)
+        c.curve_to(mx - 5, my + bend, mx + 6, my + bend, mx + 13, my - bend / 3)
+        d.stroke(c, rgb("#e9b8a8" if p.get("beard") else "#6b1f3a"), 5)
