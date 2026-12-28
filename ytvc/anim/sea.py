@@ -5,7 +5,7 @@ from functools import wraps
 
 import cairo
 
-from . import draw as d, faces, light, parts
+from . import draw as d, faces, light, move, parts
 from .beings import INK, face
 from .cast import blob, d_mix, fill, limb, rgb
 
@@ -37,6 +37,19 @@ def _lit(draw):
 # what colours the water at each depth: (metres, light from above, light from the side, edge on the animals)
 LIGHTS = ((0, "#a8fff0", "#5fd0ff", "#ffffff"), (200, "#3fe0e8", "#5f7fff", "#c8f8ff"), (900, "#2f7fe0", "#6a3fd8", "#8fdcff"), (3000, "#2f55c8", "#8a2fb0", "#a8b0ff"),
           (7000, "#4a3fc0", "#a02f8f", "#d9a0ff"), (10935, "#5a35b0", "#a83a6a", "#ffb8c8"))
+
+
+def _alive(swim=0.0, lean=0.0, breath=.016, react=.05):
+    """An animal is never still: it breathes, drifts when it swims, and reacts to the spoken words."""
+    def wrap(draw):
+        @wraps(draw)
+        def living(c, x, y, s, t, *args, **kwargs):
+            c.save()
+            move.body(c, x, y, t, swim * min(s, 1.4), breath, react, lean)
+            draw(c, x, y, s, t, *args, **kwargs)
+            c.restore()
+        return living
+    return wrap
 
 
 def lights(depth):
@@ -79,7 +92,7 @@ def sea(c, t, depth, x=960, y=430, fall=60, snow=None, seed=3):
     beams = d.clamp(1 - depth / 420)
     if beams > 0:
         for i in range(7):
-            x0 = 120 + i * 290 + 60 * sin(t * .35 + i * 2)
+            x0 = 120 + i * 290 + 90 * sin(t * .55 + i * 2)
             wide = 60 + 40 * sin(i * 3.1)
             g = cairo.LinearGradient(0, 0, 0, 950)
             g.add_color_stop_rgba(0, 1, 1, .85, .26 * beams)
@@ -94,6 +107,36 @@ def sea(c, t, depth, x=960, y=430, fall=60, snow=None, seed=3):
         py = (rnd.uniform(0, d.H) - t * fall * near) % (d.H + 40) - 20
         d.circle(c, px, py, 4.6 * near)
         fill(c, "#dfeaff", .12 + .34 * near)
+    _school(c, t, depth, inner, seed)
+    for i in range(12):                                                       # close to the camera: large, faint and fast
+        r = 9 + (i * 53 % 14)
+        px, py = (i * 733 + 60 * sin(t * .6 + i) + move.shift(1.2)[0]) % (d.W + 60) - 30, (i * 457 - t * (fall * 2.4 + 60)) % (d.H + 80) - 40
+        d.circle(c, px, py, r)
+        fill(c, light.air()["rim"], .09)
+
+
+def _school(c, t, depth, inner, seed):
+    """Many small shapes crossing far away: a school of fish where there is light, sparks that go on and off where there is none."""
+    if depth < 1100:
+        a = d.clamp((1100 - depth) / 300) * .55
+        way = 1 if seed % 2 else -1
+        lead = (t * 95 + seed * 400) % 3400 - 600
+        for i in range(34):
+            q = i * 2.399
+            x = lead + 210 * math.sqrt(i / 34) * cos(q) * 1.7 + 14 * sin(t * 2 + i)
+            y = 300 + 60 * sin(lead / 300) + 210 * math.sqrt(i / 34) * sin(q) * .62 + 10 * sin(t * 3 + i * 1.7)
+            x = x if way > 0 else d.W - x
+            w = 5 * sin(t * 13 + i)
+            d.poly(c, [(x + way * 17, y), (x, y - 7), (x - way * 14, y), (x - way * 24, y - 7 + w), (x - way * 24, y + 7 + w), (x - way * 14, y), (x, y + 7)])
+            fill(c, d_mix(inner, "#07123f", .55), a)
+    else:
+        for i in range(16):
+            on = max(0.0, sin(t * (.9 + .1 * (i % 5)) + i * 2.1)) ** 6
+            if on > .02:
+                x, y = (i * 619 + t * (14 + i)) % d.W, (i * 353 - t * 20) % d.H
+                parts.glow(c, x, y, 26, "#7fe8ff", .5 * on)
+                d.circle(c, x, y, 2.6)
+                fill(c, "#e8fdff", on)
 
 
 def bubbles(c, x, y, t, n=9, high=420, size=1.0, a=.7, seed=1):
@@ -137,9 +180,11 @@ def sub(c, x, y, s, t, mood="happy", look=(0, 0), lamp=0.0, holds=None, tilt=0.0
     squeeze (float): 0-1, how much the water squashes it.
     """
     c.save()
-    c.translate(x, y + 6 * sin(t * 1.7) * s)
-    c.rotate(tilt + .02 * sin(t * 1.1))
-    c.scale(s * (1 - .10 * squeeze), s * (1 - .05 * squeeze))
+    k, roll = move.kick(t), .055 * sin(t * 1.15) + .02 * sin(t * 2.6)
+    c.translate(x + 16 * sin(t * .8) * s, y + (15 * sin(t * 1.7) - 24 * max(0.0, k)) * s)     # it treads water, and hops on the words
+    c.rotate(tilt + roll + .05 * k)
+    puff = .012 * sin(t * 3.4) + .07 * k
+    c.scale(s * (1 - .10 * squeeze) * (1 - puff), s * (1 - .05 * squeeze) * (1 + puff))
     if lamp > 0:
         beam(c, 0, 150, 760, 330, .5 * lamp)
     if s < .3:
@@ -211,11 +256,11 @@ def _hull(c, t, mood, look, lamp, holds, closed, wave):
     fill(c, "#8f3b52")
     d.circle(c, 0, 158, 17)
     fill(c, d_mix("#d9c48a", "#fffbe0", lamp))
-    lift = 88 * wave + (18 * sin(t * 9) * wave)
+    lift = 88 * wave + (18 * sin(t * 9) * wave) + 13 * sin(t * 1.9)              # its arms paddle a little
     limb(c, [(-126, 62), (-176, 92 - lift * .3), (-204, 66 - lift)], 17, "#c9702a")
     d.circle(c, -206, 64 - lift, 16)
     fill(c, "#e4572e")
-    up = 34 if holds else 0
+    up = (34 if holds else 0) + 13 * sin(t * 1.9 + 2.2)
     limb(c, [(126, 62), (178, 92 - up * .3), (206, 66 - up)], 17, "#c9702a")
     if holds:
         c.save()
@@ -232,6 +277,7 @@ FISH = {"orange": ("#ff8a2f", "#d95a1e", "#ffc14d"), "pink": ("#ff6f9a", "#c93a6
 
 
 @_grows
+@_alive(20, .06)
 @_lit
 def fish(c, x, y, s, t, color="orange", left=False, stripes=0, lights=0.0, mood="happy"):
     """A fish about 200 * s long. `lights` (0-1) lets a row of small lamps glow on its belly."""
@@ -278,6 +324,7 @@ def fish(c, x, y, s, t, color="orange", left=False, stripes=0, lights=0.0, mood=
 
 
 @_grows
+@_alive(20, .06)
 @_lit
 def coin_fish(c, x, y, s, t, turn=0.0, lights=0.0):
     """A hatchetfish, silver and thin as a coin: turn 0 is its side, 1 its front."""
@@ -306,6 +353,7 @@ def coin_fish(c, x, y, s, t, turn=0.0, lights=0.0):
 
 
 @_grows
+@_alive(22, .05)
 def glass(c, x, y, s, t, a=1.0):
     """A small octopus as clear as glass: only its edge, its eyes and a little inside can be seen."""
     c.save()
@@ -335,6 +383,7 @@ def glass(c, x, y, s, t, a=1.0):
 
 
 @_grows
+@_alive(18, .05)
 def angler(c, x, y, s, t, lure=1.0, left=False, open_=0.4):
     """An anglerfish with its own lamp."""
     c.save()
@@ -387,6 +436,7 @@ def chain(c, x, y, t, lit=1.0, n=46, s=1.0, col="#4fc8ff"):
 
 
 @_grows
+@_alive(22, .05)
 def jelly(c, x, y, s, t, glow=0.0, col="#ff7fc8"):
     c.save()
     c.translate(x, y + 12 * sin(t * 1.6))
@@ -408,6 +458,7 @@ def jelly(c, x, y, s, t, glow=0.0, col="#ff7fc8"):
 
 
 @_grows
+@_alive(16, .025, .008, .02)
 @_lit
 def whale(c, x, y, s, t, left=False, closed=None):
     """A beaked whale, about 1000 * s long."""
@@ -486,6 +537,7 @@ def titanic(c, x, y, s, t):
 
 
 @_grows
+@_alive(22, .05)
 @_lit
 def snailfish(c, x, y, s, t, left=False, look=(.3, 0), bones=0.0, mood="happy", squeeze=0.0):
     """The deepest fish: soft, pink, and a little like a sock. About 420 * s long; `bones` (0-1) lets us see inside."""
@@ -531,6 +583,7 @@ def snailfish(c, x, y, s, t, left=False, look=(.3, 0), bones=0.0, mood="happy", 
 
 
 @_grows
+@_alive(0, .02, .03, .07)
 @_lit
 def cucumber(c, x, y, s, t):
     """A sea cucumber out for a walk."""
@@ -552,6 +605,7 @@ def cucumber(c, x, y, s, t):
 
 
 @_grows
+@_alive(0, .02, .03, .07)
 @_lit
 def amphipod(c, x, y, s, t, left=False, armour=0.0, holds=None, busy=1.0, inside=0.0):
     """
@@ -624,6 +678,7 @@ def tubeworm(c, x, y, ln, t, i=0, s=1.0, awake=True):
 
 
 @_grows
+@_alive(0, .02, .03, .07)
 @_lit
 def clam(c, x, y, s, t):
     up = 9 + 7 * sin(t * 1.4 + x)
@@ -645,6 +700,7 @@ def clam(c, x, y, s, t):
 
 
 @_grows
+@_alive(22, .05)
 @_lit
 def turtle(c, x, y, s, t, left=False):
     """A turtle who has decided that we are not interesting."""
@@ -671,6 +727,7 @@ def turtle(c, x, y, s, t, left=False):
 
 
 @_grows
+@_alive(14, .05)
 @_lit
 def diver(c, x, y, s, t, tanks=5, head_up=False, wave=0.0):
     """A diver hanging in the water with a lot of tanks."""
@@ -712,6 +769,7 @@ def diver(c, x, y, s, t, tanks=5, head_up=False, wave=0.0):
 
 
 @_grows
+@_alive(9, .018, 0, .008)
 @_lit
 def trieste(c, x, y, s, t, mud=0.0):
     """The bathyscaphe of 1960: a long float full of gasoline with a small steel ball under it. About 760 * s wide."""
@@ -771,6 +829,7 @@ def cloud(c, x, y, t, k, wide=620, col="#c9a98a"):
 
 
 @_grows
+@_alive(16, .10)
 def bag(c, x, y, s, t, a=1.0):
     """A thin plastic bag that somebody let go of."""
     c.save()
