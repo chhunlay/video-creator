@@ -4,7 +4,7 @@
 
 ### Added
 - `actor` for films: people with joints (`person`) who go from pose to pose by themselves (25 poses), walk, run and tiptoe, sit on furniture, hold
-  things, tremble, and show ten moods. Thirteen people with their own hair, clothes and colours.
+  things, tremble, and show ten moods. Thirteen people with the side faces, noses and coats of the cast, and no shadow on their faces.
 
 ## 0.29.0 - 2026-12-28
 
