@@ -13,7 +13,7 @@ from ..pack import PACK, scene_files
 from ..timeline import _matches, frames, layout
 from . import spec as spec_mod
 from . import draw as d
-from . import bold, maps, pops
+from . import bold, film, maps, pops
 from .draw import FPS, H, W
 from .scenes import SCENES, bg_kind, is_bold
 
@@ -105,12 +105,22 @@ def _scene(c, t, dur, spec, rev, zoom):
     pops.draw(c, t, spec.get("pops", []), rev[n:])
 
 
+def _push(spec, t, dur):
+    """A slow push-in keeps still scenes alive; a film moves its own camera."""
+    return 1 if spec["type"] == "film" else 1 + 0.025 * t / max(dur, 0.1)
+
+
+def ready(spec, folder, words, start, chapter_start):
+    """The entry as the drawing workers need it: a film scene gets its script and its spoken words."""
+    return film.prepare(spec, folder, words, start, chapter_start, FPS) if spec["type"] == "film" else spec
+
+
 def draw_frame(job):
     """Renders one frame; returns raw BGRA bytes. job = (spec, dur, reveals, t)."""
     spec, dur, rev, t = job
     surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
     c = cairo.Context(surf)
-    z = 1 + 0.025 * t / max(dur, 0.1)                                # slow push-in keeps still scenes alive
+    z = _push(spec, t, dur)
     _scene(c, t, dur, spec, rev, z)
     surf.flush()
     return bytes(surf.get_data())
@@ -148,8 +158,17 @@ def draw_portrait_frame(job):
     spec, dur, rev, t = job
     surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, PW, PH)
     c = cairo.Context(surf)
-    portrait_background(c, t, spec)
-    z = 1 + 0.025 * t / max(dur, 0.1)
+    if spec["type"] == "film":                                       # the same picture, large and dim, fills the rest
+        c.save()
+        c.translate((PW - W * BG_SCALE) / 2, 0)
+        c.scale(BG_SCALE, BG_SCALE)
+        _scene(c, t, dur, spec, rev, 1)
+        c.restore()
+        c.set_source_rgba(.06, .02, .16, .72)
+        c.paint()
+    else:
+        portrait_background(c, t, spec)
+    z = _push(spec, t, dur)
     c.translate(0, P_TOP)
     c.scale(P_SCALE, P_SCALE)
     _scene(c, t, dur, dict(spec, _no_bg=True), rev, z)
@@ -192,8 +211,14 @@ def render_video(pool, spec, dur, rev, out):
     tmp = out.with_name(out.stem + " (rendering).mp4")
     cmd[-1] = str(tmp)
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
-    for data in pool.imap(draw_frame, [(spec, dur, rev, f / FPS) for f in range(n)], chunksize=4):
-        proc.stdin.write(data)
+    try:
+        for data in pool.imap(draw_frame, [(spec, dur, rev, f / FPS) for f in range(n)], chunksize=4):
+            proc.stdin.write(data)
+    except BaseException:                                            # e.g. a film shot that fails, or Ctrl+C: no half file may stay
+        proc.kill()
+        proc.wait()
+        tmp.unlink(missing_ok=True)
+        raise
     proc.stdin.close()
     if proc.wait():
         tmp.unlink(missing_ok=True)
@@ -243,17 +268,18 @@ def animate(folder, preview=False, only=None, log=print):
             dur = (p.end - p.start) / FPS
             rev = reveals(sc.anim, p.start, p.end, transcripts[sc.chapter][0], lay.chapter_start[sc.chapter],
                           f"Scene {sc.scene}")
+            spec = ready(sc.anim, folder, transcripts[sc.chapter][0], p.start, lay.chapter_start[sc.chapter])
             if preview:
                 out_dir.mkdir(parents=True, exist_ok=True)
                 out = out_dir / f"Scene {sc.scene:03d}.jpg"
-                render_preview(pool, sc.anim, dur, rev, out)
+                render_preview(pool, spec, dur, rev, out)
             else:
                 if sc.scene in existing:
                     skipped.append(sc.scene)
                     continue
                 out = folder / f"Scene {sc.scene}.mp4"
                 log(f"Scene {sc.scene}: {sc.anim['type']}, {dur:.1f} s")
-                render_video(pool, sc.anim, dur, rev, out)
+                render_video(pool, spec, dur, rev, out)
             written.append(out)
     return written, skipped
 
