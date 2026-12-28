@@ -61,6 +61,7 @@ class Music:
     chapters: list[int]
     level: float = 0.08         # under the voice
     lift: float = 6.0           # dB louder in pauses, 0 = always at `level`
+    hush: list = field(default_factory=list)   # [{"chapter", "at", "dur", "nth"}]: the music nearly stops on these words
     artist: str | None = None   # None: taken from the library catalog or the file's tags
 
 
@@ -192,6 +193,11 @@ def load(path):
     for m in st.music:
         if isinstance(m.lift, bool) or not isinstance(m.lift, (int, float)) or not 0 <= m.lift <= MAX_LIFT:
             raise PackError(f"Music \"{m.track}\": \"lift\" must be 0-{MAX_LIFT} (dB louder in pauses, 0 = off).")
+        for h in m.hush if isinstance(m.hush, list) else [None]:
+            if (not isinstance(h, dict) or set(h) - {"chapter", "at", "dur", "nth"} or not isinstance(h.get("at"), str)
+                    or h.get("chapter") not in m.chapters or not isinstance(h.get("dur", 2), (int, float)) or not 0 < h.get("dur", 2) <= 30):
+                raise PackError(f"Music \"{m.track}\": every \"hush\" needs \"at\" (spoken words), one of its own chapters, "
+                                "and a \"dur\" up to 30 seconds.")
     for sc in st.scenes:
         if sc.motion and sc.motion not in MOTIONS:
             raise PackError(f"Scene {sc.scene}: unknown motion \"{sc.motion}\" (use {', '.join(MOTIONS)}).")

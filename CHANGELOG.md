@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.27.0 - 2026-12-28
+
+### Added
+- `film` scenes: every shot is a Python function in the story folder, timed with `at("spoken words")`.
+- Drawings for films: `beings` (faces for anything, the Sun, the globe, labels), `tiles` (small isometric worlds) and `sea` (the ocean
+  from the surface to the deepest trench, a submarine and the animals that live there).
+- `ytvc sounds`: 53 soft sound effects of our own for the library. They need no line in the credits.
+- `hush` on a music entry: the music nearly stops at a big moment.
+
+### Changed
+- Shorts show a film scene whole, over a large dim copy of itself.
+
+### Fixed
+- `ytvc listen` tries again without the script as a hint when whisper crashes on a chapter.
+- Things in an `idea` can pop in from nothing without stopping the drawing.
+
 ## 0.26.0 - 2026-12-28
 
 ### Added

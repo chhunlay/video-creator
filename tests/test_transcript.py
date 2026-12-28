@@ -1,4 +1,7 @@
+import json
+
 from ytvc import transcript
+from ytvc.errors import PackError
 from ytvc.transcript import Word
 
 
@@ -74,3 +77,25 @@ def test_a_repeated_last_line_is_dropped_but_a_real_repeat_stays():
 def test_numbers_written_as_digits_are_kept():
     words = said("It is 7:59 and 1.8 million, in 2011.")
     assert transcript.drop_invented(words, "It is seven fifty nine and one point eight million, in twenty eleven.") == words
+
+
+def test_a_crash_with_the_prompt_is_tried_again_without_it(tmp_path, monkeypatch):
+    from ytvc import media
+    model, calls = tmp_path / "ggml-large-v3-turbo.bin", []
+    model.write_text("")
+
+    def run(cmd, *a, **k):
+        if cmd[0] != "whisper-cli":
+            return
+        calls.append(cmd)
+        if "--prompt" in cmd:
+            raise PackError("whisper-cli failed")
+        out = cmd[cmd.index("-of") + 1]
+        with open(out + ".json", "w") as f:
+            json.dump({"transcription": [{"tokens": [{"text": " Hello", "offsets": {"from": 0, "to": 400}, "t_dtw": 10}]}]}, f)
+
+    monkeypatch.setattr(media, "run", run)
+    monkeypatch.setattr(media, "probe", lambda f: {"frames": 30})
+    words, _ = transcript.transcribe(tmp_path / "a.wav", tmp_path / "out.json", model)
+    assert [w.text for w in words] == ["Hello"]
+    assert len(calls) == 2 and "-dtw" in calls[1]

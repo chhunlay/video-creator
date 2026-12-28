@@ -183,7 +183,7 @@ def build(folder, library=DEFAULT_LIBRARY, log=print, placeholders=False):
     voice = [xmeml.Clip(f"Chapter {c}", files[c], lay.chapter_start[c], lay.chapter_end[c], level=gains[c])
              for c in sorted(files)]
     music = audio.music_clips(st, lay, lambda name: find_asset(pack_dir, library, "Music", name),
-                              audio.speech(lay, transcripts))
+                              audio.speech(lay, transcripts), transcripts)
     sfx = audio.sfx_clips(lay, lambda name: find_asset(pack_dir, library, "SFX", name))
 
     video_tracks = [scenes] + [lane for g in ("date", "name", "special", "end") for lane in audio.lanes(by_type[g])]
@@ -192,7 +192,7 @@ def build(folder, library=DEFAULT_LIBRARY, log=print, placeholders=False):
 
     (folder / f"{seq}.changes.txt").write_text(outputs.changes_txt(st.changes))
     used = list(dict.fromkeys((m.track, m.artist) for m in st.music))
-    credit = outputs.credits(used, bool(st.sfx))
+    credit = outputs.credits(used, any(not fx.name.startswith("Soft ") for fx in st.sfx))
     (folder / outputs.CREDITS_FILE).write_text(credit)
     (folder / f"{seq} description.txt").write_text(outputs.description(st, lay, credit))
     caps = folder / "Captions"

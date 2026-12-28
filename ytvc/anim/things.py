@@ -2011,7 +2011,9 @@ THINGS = {f.__name__: f for f in (brain, alarm, cells, hourglass, coffee, drink,
 
 
 def thing(c, name, x, y, r, t):
-    """Draws a thing, or any icon, about 2r across around (x, y)."""
+    """Draws a thing, or any icon, about 2r across around (x, y); nothing at size 0."""
+    if r <= .5:
+        return
     c.save()
     c.translate(x, y)
     if name in THINGS:

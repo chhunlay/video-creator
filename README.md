@@ -41,6 +41,8 @@
 - **`ytvc short`**: vertical 1080x1920 Shorts cut from the long video by phrase, as their own timelines
   (animations drawn for the tall frame, a title on top and word-by-word captions burned in).
 - **`ytvc thumbnail`**: three 1280x720 thumbnail designs to choose from.
+- **`ytvc sounds`**: writes 53 soft sound effects of our own (free to use, no credit needed) into the library's `SFX/`; files that
+  are already there are kept.
 - **`ytvc feedback`**: the newest markers / hand edits sent from the Claude Updater panel, as a short list.
 
 Tested by rebuilding *The Wrong Turn That Started WWI*: all 83 cuts within 0.3 s of the hand-finished v2, in 10 s.
@@ -50,7 +52,7 @@ Tested by rebuilding *The Wrong Turn That Started WWI*: all 83 cuts within 0.3 s
 ```bash
 brew install ffmpeg whisper-cpp
 python3 -m venv .venv && .venv/bin/pip install -e '.[dev,voice,anim,ai]'
-.venv/bin/pytest            # 548 tests
+.venv/bin/pytest            # 763 tests
 ```
 
 The Inter font downloads into `fonts/` on the first build, the Kokoro voice model (~340 MB) into
@@ -162,6 +164,9 @@ offline and each run replaces it; it never touches a timeline.
   pauses of 0.6 s or more, between chapters and after the last word: 0–12, default 6, 0 keeps it flat.
 - `offset` (seconds) nudges a label or sound; `motion` is `zoom_in`, `zoom_out`, `pan_left`, `pan_right` or `still`.
 - Reuse a picture as a stand-in by listing its scene number again.
+
+- `hush` on a music entry lets the music nearly stop at a big moment:
+  `"hush": [{"chapter": 1, "at": "the lights go out", "dur": 5}]` (`dur` in seconds; `nth` as above).
 
 ## Animated scenes
 
@@ -288,6 +293,31 @@ The `eyes` shot (the eyes fill the screen) is kept for older stories; leave it o
   calculator.
 - With a number or word in `pops`, `face` and `idea` move aside to make room for it (only `eyes` always fill the frame).
 
+### Films
+
+Bold style only. For a film with its own drawings, write each shot as a Python function in the story folder and name it in the scene:
+
+```json
+{"scene": 1, "chapter": 1, "from": "start", "anim": {"type": "film", "file": "Animation/part1.py", "shot": "sinking"}}
+```
+
+```python
+from ytvc.anim import beings as b, sea
+
+def sinking(c, t, dur, at):
+    """Our submarine goes down, and a fish says hello."""
+    sea.sea(c, t, depth=200 + 40 * t)
+    sea.sub(c, 960, 540, 1.0, t, "worried" if t < at("a small fish") else "happy")
+    sea.fish(c, 1400, 500, b.pop(t, at("a small fish")), t, "orange", left=True)
+```
+
+- `c` is a pycairo context of 1920x1080, `t` the seconds since the scene began and `dur` its length. `at("words")` is when those words
+  are spoken, in seconds from the start of the scene (`at("words", 2)`: the second time in the chapter); words that are not spoken stop the build
+  with a clear message. `at.start` is where the scene starts in the film.
+- Ready to draw with: `beings` (faces, the Sun, the globe, labels, easing), `tiles` (small isometric worlds, houses, trees) and `sea`
+  (the ocean at any depth, a submarine, fish, a whale, an anglerfish, amphipods, tube worms, a diver, the Titanic and more).
+- The file must be inside the story folder. It is a program and runs with your rights: only animate story folders you trust.
+
 ### Maps
 
 ```json
@@ -370,7 +400,9 @@ ytvc/outputs.py     changes, captions, description, credits, version number
 ytvc/feedback.py    Claude Updater panel feedback
 ytvc/build.py       build command
 ytvc/review.py      Review.html, the page to check before Premiere
-ytvc/anim/          animate: spec checks, drawing kit, icons, scene types, maps, renderer; thumb.py thumbnails
+ytvc/anim/          animate: spec checks, drawing kit, icons, scene types, maps, renderer; thumb.py thumbnails;
+                    film.py own shots, with beings.py, tiles.py and sea.py to draw them
+ytvc/sounds.py      our own soft sound effects
 ytvc/short.py       vertical Shorts cut from the long video
 ytvc/imagine.py     AI pictures (FLUX.1 schnell via mflux)
 docs/superpowers/   design spec and implementation plan

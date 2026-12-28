@@ -13,6 +13,7 @@ PAN = 0.025
 VOICE_LUFS, VOICE_PEAK = -16.0, -1.0     # voice target, and the true peak it may never pass
 MAX_GAIN_DB = 11.9                       # Premiere's level parameter stops at 3.98 (+12 dB)
 MIN_PAUSE = 18                           # 0.6 s: shorter pauses don't move the music
+HUSHED = 0.05                            # what is left of the music in a hush
 RISE, FALL = 15, 9                       # frames the music takes to come up after, and go down before, the voice
 
 
@@ -101,7 +102,23 @@ def _at(points, t):
     return points[-1][1]
 
 
-def music_keys(m, talk, start, end, piece_start, piece_end):
+def hush_points(m, layout, transcripts):
+    """(frame, gain) corners of a music entry's hushes: down in 0.4 s, back up in 1.5 s; empty without hushes."""
+    from .timeline import find_unique
+    spans = []
+    for h in getattr(m, "hush", []):
+        words = transcripts[h["chapter"]][0]
+        i = find_unique(words, h["at"], h.get("nth"), f"Music \"{m.track}\" hush")
+        a = layout.chapter_start[h["chapter"]] + round(words[i].start * media.FPS)
+        b = a + round(h.get("dur", 2) * media.FPS)
+        if spans and a - 12 <= spans[-1][1] + 45:            # two close together are one long one
+            spans[-1] = (spans[-1][0], max(b, spans[-1][1]))
+        else:
+            spans.append((a, b))
+    return [p for a, b in spans for p in ((a - 12, 1.0), (a, HUSHED), (b, HUSHED), (b + 45, 1.0))]
+
+
+def music_keys(m, talk, start, end, piece_start, piece_end, hush=()):
     """
     Level keyframes for one piece of a music bed: `level` under the voice, `lift` dB louder in the pauses,
     faded at the two ends of the whole bed.
@@ -113,19 +130,21 @@ def music_keys(m, talk, start, end, piece_start, piece_end):
     end (int): Last frame of the bed.
     piece_start (int): First frame of this piece (a short track repeats as several pieces).
     piece_end (int): Last frame of this piece.
+    hush (list[tuple[int, float]]): Corners from hush_points().
 
     Returns:
     list[tuple[int, float]]: (frames from the piece's start, level).
     """
     duck = _duck_points(talk, 10 ** (m.lift / 20))
     fade = min(FADE, (end - start) // 2)
-    corners = {piece_start, piece_end, start + fade, end - fade} | {t for t, _ in duck}
-    return [(t - piece_start, m.level * _at(duck, t) * _at([(start, 0.0), (start + fade, 1.0), (end - fade, 1.0),
+    hush = list(hush) or [(start, 1.0)]
+    corners = {piece_start, piece_end, start + fade, end - fade} | {t for t, _ in duck} | {t for t, _ in hush}
+    return [(t - piece_start, m.level * _at(duck, t) * _at(hush, t) * _at([(start, 0.0), (start + fade, 1.0), (end - fade, 1.0),
                                                             (end, 0.0)], t))
             for t in sorted(corners) if piece_start <= t <= piece_end]
 
 
-def music_clips(story, layout, find, talk=()):
+def music_clips(story, layout, find, talk=(), transcripts=None):
     """
     One music bed per story.json music entry, covering its chapters; repeats the track if it is short.
 
@@ -136,6 +155,7 @@ def music_clips(story, layout, find, talk=()):
     layout (Layout): Placed timeline.
     find (callable): track name -> (Path, frames).
     talk (list[tuple[int, int]]): Frames where the voice talks, from speech(); empty keeps the music level.
+    transcripts (dict): Words and silences per chapter, needed for "hush".
 
     Returns:
     list[list[Clip]]: Two music lanes.
@@ -146,10 +166,11 @@ def music_clips(story, layout, find, talk=()):
         s = layout.chapter_start[min(m.chapters)]
         e = layout.total if last_chapter in m.chapters else layout.chapter_end[max(m.chapters)]
         path, length = find(m.track)
+        hush = hush_points(m, layout, transcripts) if transcripts else ()
         t = s
         while t < e:
             piece = Clip(f"{m.track} - {m.artist}", path, t, min(e, t + length), level=m.level)
-            piece.level_keys = music_keys(m, talk, s, e, piece.start, piece.end)
+            piece.level_keys = music_keys(m, talk, s, e, piece.start, piece.end, hush)
             lanes_[k % 2].append(piece)
             t = piece.end
     return lanes_

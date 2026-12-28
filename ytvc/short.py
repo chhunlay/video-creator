@@ -286,7 +286,8 @@ def build_short(folder, k, library=DEFAULT_LIBRARY, log=print):
                 ch = p.item.chapter
                 rev = render.reveals(p.item.anim, p.start, p.end, transcripts[ch][0], lay.chapter_start[ch],
                                      f"Scene {p.item.scene}")
-                render.render_portrait(pool, p.item.anim, (p.end - p.start) / media.FPS, rev,
+                spec = render.ready(p.item.anim, folder, transcripts[ch][0], p.start, lay.chapter_start[ch])
+                render.render_portrait(pool, spec, (p.end - p.start) / media.FPS, rev,
                                        (s - p.start) / media.FPS, e - s, over, (s - A) / media.FPS, out)
             else:
                 portrait_clip(scene_file(pack_dir, p.item.scene), (s - p.start) / media.FPS, e - s, over,
