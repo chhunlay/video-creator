@@ -130,7 +130,7 @@ def portrait_background(c, t, spec):
     c.save()
     c.translate((PW - W * k) / 2, by)
     c.scale(k, k)
-    if painted and spec["type"] == "story":
+    if painted and spec["type"] in ("story", "world"):
         bold.backdrop(c, t, spec)
     elif painted:
         bold.background(c, t, kind)
