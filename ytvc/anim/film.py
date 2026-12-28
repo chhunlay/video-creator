@@ -6,7 +6,7 @@ from pathlib import Path
 
 from ..errors import PackError
 from ..transcript import normalize
-from . import light
+from . import light, move
 
 
 class Moment:
@@ -78,4 +78,8 @@ def shot(path, name):
 
 def film(c, t, dur, spec, _rev):
     light.reset()
-    shot(spec["_path"], spec["shot"])(c, t, dur, Moment(spec["_words"], spec["_start"]))
+    draw, at = shot(spec["_path"], spec["shot"]), Moment(spec["_words"], spec["_start"])
+    if spec.get("camera") is False:
+        draw(c, t, dur, at)
+    else:
+        move.play(c, t, dur, at, draw, spec.get("camera"), spec.get("enter"), spec.get("leave"), round(spec["_start"]))
