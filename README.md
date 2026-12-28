@@ -409,7 +409,7 @@ ytvc/feedback.py    Claude Updater panel feedback
 ytvc/build.py       build command
 ytvc/review.py      Review.html, the page to check before Premiere
 ytvc/anim/          animate: spec checks, drawing kit, icons, scene types, maps, renderer; thumb.py thumbnails;
-                    film.py own shots, with beings.py, tiles.py, sea.py, light.py and move.py to draw them
+                    film.py own shots, with beings.py, actor.py, tiles.py, sea.py, light.py and move.py to draw them
 ytvc/sounds.py      our own soft sound effects
 ytvc/short.py       vertical Shorts cut from the long video
 ytvc/imagine.py     AI pictures (FLUX.1 schnell via mflux)
