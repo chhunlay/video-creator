@@ -5,7 +5,7 @@ from functools import wraps
 
 import cairo
 
-from . import draw as d, faces, parts
+from . import draw as d, faces, light, parts
 from .beings import INK, face
 from .cast import blob, d_mix, fill, limb, rgb
 
@@ -21,6 +21,30 @@ def _grows(draw):
         if s > .005:
             draw(c, x, y, s, *args, **kwargs)
     return sized
+
+
+def _lit(draw):
+    """Gives an animal the light of the scene when it is large enough to see it."""
+    @wraps(draw)
+    def shown(c, x, y, s, *args, **kwargs):
+        if s < .4 or kwargs.get("lights"):
+            draw(c, x, y, s, *args, **kwargs)
+        else:
+            light.lit(c, lambda c: draw(c, x, y, s, *args, **kwargs), s)
+    return shown
+
+
+# what colours the water at each depth: (metres, light from above, light from the side, edge on the animals)
+LIGHTS = ((0, "#a8fff0", "#5fd0ff", "#ffffff"), (200, "#3fe0e8", "#5f7fff", "#c8f8ff"), (900, "#2f7fe0", "#6a3fd8", "#8fdcff"), (3000, "#2f55c8", "#8a2fb0", "#a8b0ff"),
+          (7000, "#4a3fc0", "#a02f8f", "#d9a0ff"), (10935, "#5a35b0", "#a83a6a", "#ffb8c8"))
+
+
+def lights(depth):
+    """The three light colours at a depth in metres: from above, from the side, and the edge they leave on things."""
+    for (a, *lo), (b, *hi) in zip(LIGHTS, LIGHTS[1:]):
+        if depth <= b:
+            return tuple(d_mix(p, q, d.clamp((depth - a) / (b - a))) for p, q in zip(lo, hi))
+    return LIGHTS[-1][1:]
 
 
 def water(depth):
@@ -49,6 +73,9 @@ def sea(c, t, depth, x=960, y=430, fall=60, snow=None, seed=3):
     g.add_color_stop_rgb(1, *rgb(outer))
     c.set_source(g)
     c.paint()
+    above, side, rim = lights(depth)
+    light.air(rim, outer, d.clamp(.75 - depth / 30000, .4, .75))
+    light.wash(c, (300 + 90 * sin(t * .13), -160, 1150, above, .42), (1750 + 80 * sin(t * .11 + 2), 1080, 1050, side, .46), (120, 1120, 800, side, .20))
     beams = d.clamp(1 - depth / 420)
     if beams > 0:
         for i in range(7):
@@ -115,6 +142,17 @@ def sub(c, x, y, s, t, mood="happy", look=(0, 0), lamp=0.0, holds=None, tilt=0.0
     c.scale(s * (1 - .10 * squeeze), s * (1 - .05 * squeeze))
     if lamp > 0:
         beam(c, 0, 150, 760, 330, .5 * lamp)
+    if s < .3:
+        _hull(c, t, mood, look, lamp, holds, closed, wave)
+    else:
+        light.lit(c, lambda c: _hull(c, t, mood, look, lamp, holds, closed, wave), 1.5)
+    if lamp > 0:
+        parts.glow(c, 0, 160, 90, "#fff3b8", .8 * lamp)
+    c.restore()
+
+
+def _hull(c, t, mood, look, lamp, holds, closed, wave):
+    """The submarine itself, around (0, 0)."""
     for q in (-1, 1):                                               # propellers
         c.save()
         c.translate(q * 172, 6)
@@ -173,8 +211,6 @@ def sub(c, x, y, s, t, mood="happy", look=(0, 0), lamp=0.0, holds=None, tilt=0.0
     fill(c, "#8f3b52")
     d.circle(c, 0, 158, 17)
     fill(c, d_mix("#d9c48a", "#fffbe0", lamp))
-    if lamp > 0:
-        parts.glow(c, 0, 160, 90, "#fff3b8", .8 * lamp)
     lift = 88 * wave + (18 * sin(t * 9) * wave)
     limb(c, [(-126, 62), (-176, 92 - lift * .3), (-204, 66 - lift)], 17, "#c9702a")
     d.circle(c, -206, 64 - lift, 16)
@@ -188,7 +224,6 @@ def sub(c, x, y, s, t, mood="happy", look=(0, 0), lamp=0.0, holds=None, tilt=0.0
         c.restore()
     d.circle(c, 208, 64 - up, 16)
     fill(c, "#e4572e")
-    c.restore()
 
 
 FISH = {"orange": ("#ff8a2f", "#d95a1e", "#ffc14d"), "pink": ("#ff6f9a", "#c93a6b", "#ffb0c8"), "yellow": ("#ffd23f", "#e09a1e", "#fff0a0"),
@@ -197,6 +232,7 @@ FISH = {"orange": ("#ff8a2f", "#d95a1e", "#ffc14d"), "pink": ("#ff6f9a", "#c93a6
 
 
 @_grows
+@_lit
 def fish(c, x, y, s, t, color="orange", left=False, stripes=0, lights=0.0, mood="happy"):
     """A fish about 200 * s long. `lights` (0-1) lets a row of small lamps glow on its belly."""
     base, dark, lit = FISH[color]
@@ -242,6 +278,7 @@ def fish(c, x, y, s, t, color="orange", left=False, stripes=0, lights=0.0, mood=
 
 
 @_grows
+@_lit
 def coin_fish(c, x, y, s, t, turn=0.0, lights=0.0):
     """A hatchetfish, silver and thin as a coin: turn 0 is its side, 1 its front."""
     c.save()
@@ -371,6 +408,7 @@ def jelly(c, x, y, s, t, glow=0.0, col="#ff7fc8"):
 
 
 @_grows
+@_lit
 def whale(c, x, y, s, t, left=False, closed=None):
     """A beaked whale, about 1000 * s long."""
     c.save()
@@ -404,6 +442,7 @@ def whale(c, x, y, s, t, left=False, closed=None):
 
 
 @_grows
+@_lit
 def titanic(c, x, y, s, t):
     """The broken bow of a great ship, covered in rust, resting on the mud. About 1100 * s wide."""
     c.save()
@@ -447,6 +486,7 @@ def titanic(c, x, y, s, t):
 
 
 @_grows
+@_lit
 def snailfish(c, x, y, s, t, left=False, look=(.3, 0), bones=0.0, mood="happy", squeeze=0.0):
     """The deepest fish: soft, pink, and a little like a sock. About 420 * s long; `bones` (0-1) lets us see inside."""
     c.save()
@@ -491,6 +531,7 @@ def snailfish(c, x, y, s, t, left=False, look=(.3, 0), bones=0.0, mood="happy", 
 
 
 @_grows
+@_lit
 def cucumber(c, x, y, s, t):
     """A sea cucumber out for a walk."""
     c.save()
@@ -511,6 +552,7 @@ def cucumber(c, x, y, s, t):
 
 
 @_grows
+@_lit
 def amphipod(c, x, y, s, t, left=False, armour=0.0, holds=None, busy=1.0, inside=0.0):
     """
     A pale little animal like a shrimp, always busy. About 210 * s long.
@@ -582,6 +624,7 @@ def tubeworm(c, x, y, ln, t, i=0, s=1.0, awake=True):
 
 
 @_grows
+@_lit
 def clam(c, x, y, s, t):
     up = 9 + 7 * sin(t * 1.4 + x)
     c.save()
@@ -602,6 +645,7 @@ def clam(c, x, y, s, t):
 
 
 @_grows
+@_lit
 def turtle(c, x, y, s, t, left=False):
     """A turtle who has decided that we are not interesting."""
     c.save()
@@ -627,6 +671,7 @@ def turtle(c, x, y, s, t, left=False):
 
 
 @_grows
+@_lit
 def diver(c, x, y, s, t, tanks=5, head_up=False, wave=0.0):
     """A diver hanging in the water with a lot of tanks."""
     c.save()
@@ -667,6 +712,7 @@ def diver(c, x, y, s, t, tanks=5, head_up=False, wave=0.0):
 
 
 @_grows
+@_lit
 def trieste(c, x, y, s, t, mud=0.0):
     """The bathyscaphe of 1960: a long float full of gasoline with a small steel ball under it. About 760 * s wide."""
     c.save()
@@ -748,7 +794,30 @@ def bag(c, x, y, s, t, a=1.0):
 
 
 def seabed(c, t, y=880, col=("#8f6b78", "#75566a", "#a88486"), seed=2, stones=True):
-    """The flat, soft floor of the deep, filling the picture below y."""
+    """The flat, soft floor of the deep, filling the picture below y, with hills fading into the water behind it."""
+    haze = light.air()["shade"]
+    if y < d.H - 20:
+        for k, (up, amp, fade_) in enumerate(((150, 74, .80), (74, 46, .62))):
+            c.move_to(-20, d.H + 20)
+            for px in range(-20, d.W + 41, 20):
+                c.line_to(px, y - up + amp * sin(px / (330 - 90 * k) + seed + k * 2.2) + 14 * sin(px / 83 + k))
+            c.line_to(d.W + 40, d.H + 20)
+            c.close_path()
+            fill(c, d_mix(d_mix(col[0], light.air()["rim"], .12), haze, fade_))
+        rnd = random.Random(seed + 7)
+        for i in range(9 if stones else 0):                                   # sponges and sea pens, small and far away
+            px, h, q = rnd.uniform(40, d.W - 40), rnd.uniform(34, 80), rnd.choice((0, 1))
+            col_, sway = d_mix(rnd.choice(("#ff8fb0", "#ffb35c", "#b08fff")), haze, .5), 5 * sin(t * .8 + i)
+            if q:
+                limb(c, [(px, y + 24), (px + sway * .5, y - h * .4), (px + sway, y - h)], 5, col_)
+                for j in range(4):
+                    for w in (-1, 1):
+                        limb(c, [(px + sway * .7, y - h * (.3 + j * .17)), (px + sway + w * (17 - j * 3), y - h * (.44 + j * .17))], 4, col_)
+            else:
+                for w in (-1, 0, 1):
+                    limb(c, [(px + w * 9, y + 24), (px + w * 13 + sway * .4, y - h * (.55 + .2 * (w == 0)))], 13, col_)
+                    d.circle(c, px + w * 13 + sway * .4, y - h * (.55 + .2 * (w == 0)), 4)
+                    fill(c, haze)
     for k, (off, amp) in enumerate(((0, 16), (56, 12))):
         c.move_to(-20, d.H + 20)
         for px in range(-20, d.W + 41, 20):
@@ -756,6 +825,10 @@ def seabed(c, t, y=880, col=("#8f6b78", "#75566a", "#a88486"), seed=2, stones=Tr
         c.line_to(d.W + 40, d.H + 20)
         c.close_path()
         fill(c, col[k])
+        for wide, a in ((30, .22), (9, .6)) if k == 0 else ((14, .16),):     # light along its edge
+            for i, px in enumerate(range(-20, d.W + 41, 20)):
+                (c.line_to if i else c.move_to)(px, y + off + wide / 2 + amp * sin(px / 260 + k * 2) + 6 * sin(px / 70 + k))
+            d.stroke(c, rgb(d_mix(col[2], light.air()["rim"], .35)), wide, a)
     rnd = random.Random(seed)
     for i in range(26 if stones else 0):
         px, py, r = rnd.uniform(0, d.W), rnd.uniform(y + 40, d.H), rnd.uniform(6, 22)

@@ -6,6 +6,7 @@ from pathlib import Path
 
 from ..errors import PackError
 from ..transcript import normalize
+from . import light
 
 
 class Moment:
@@ -76,4 +77,5 @@ def shot(path, name):
 
 
 def film(c, t, dur, spec, _rev):
+    light.reset()
     shot(spec["_path"], spec["shot"])(c, t, dur, Moment(spec["_words"], spec["_start"]))

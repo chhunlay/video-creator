@@ -9,7 +9,7 @@ np = pytest.importorskip("numpy")
 import cairo  # noqa: E402
 
 from ytvc import audio, media, outputs, sounds, story  # noqa: E402
-from ytvc.anim import beings, draw as d, film, render, sea, spec, tiles  # noqa: E402
+from ytvc.anim import beings, draw as d, film, light, render, sea, spec, tiles  # noqa: E402
 from ytvc.errors import PackError  # noqa: E402
 from ytvc.timeline import Layout  # noqa: E402
 from ytvc.transcript import Word  # noqa: E402
@@ -181,3 +181,41 @@ def test_a_crash_leaves_no_half_written_video(tmp_path):
     with pytest.raises(ValueError):
         render.render_video(Broken(), {"type": "film"}, 1, [], tmp_path / "Scene 1.mp4")
     assert not list(tmp_path.iterdir())
+
+
+# ---- light
+def pixel(data, x, y):
+    return tuple(data[4 * (y // 4 * 480 + x // 4) + k] for k in (2, 1, 0))
+
+
+def test_lit_things_are_bright_towards_the_light_and_dark_away_from_it():
+    data = picture(lambda c: light.lit(c, lambda c: (d.circle(c, 960, 540, 200), d.fill(c, (.5, .5, .5))), 4, power=1))
+    edge = 200 * .7071 - 6
+    top, middle, low = (sum(pixel(data, round(960 + k * edge), round(540 - k * edge))) for k in (1, 0, -1))
+    assert top > middle > low
+
+
+@pytest.mark.parametrize("kind", light.NEAR)
+def test_near_shapes_leave_the_middle_free(kind):
+    data = picture(lambda c: light.near(c, 1, kind, "#ffffff"))
+    assert any(data) and not any(pixel(data, 960, 540))
+
+
+def test_a_frame_does_not_depend_on_the_one_drawn_before(folder):
+    root, _ = folder
+    name = f"light_{root.name}"
+    (root / "Animation" / f"{name}.py").write_text('''
+from ytvc.anim import light, sea
+def deep(c, t, dur, at):
+    sea.sea(c, t, 9000)
+def floor(c, t, dur, at):
+    sea.seabed(c, t)
+''')
+    deep, floor = (film.prepare({"type": "film", "file": f"Animation/{name}.py", "shot": n}, root, WORDS, 0, 0, 30) for n in ("deep", "floor"))
+    alone = render.draw_frame((floor, 2, [], 1))
+    render.draw_frame((deep, 2, [], 1))
+    assert render.draw_frame((floor, 2, [], 1)) == alone
+
+
+def test_the_light_changes_with_the_depth():
+    assert len({sea.lights(m) for m in (0, 100, 500, 2000, 5000, 10935)}) == 6 and sea.lights(20000) == sea.lights(10935)
