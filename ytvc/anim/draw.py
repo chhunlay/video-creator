@@ -145,7 +145,7 @@ def text(c, s, x, y, size, weight="Bold", col=NAVY, alpha=1.0, anchor="c", scale
     Returns:
     float: The drawn width in pixels.
     """
-    if not s or alpha <= 0:
+    if not s or alpha <= 0 or size < 1:                              # smaller than a pixel: still popping in
         return 0
     if max_w:
         size = fit_size(s, size, max_w, weight)
