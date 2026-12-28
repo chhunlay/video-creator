@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.26.0 - 2026-12-28
+
+### Added
+- `world`: people and things together in a place, at a table or standing in it, with a moving camera, near and far layers, a blurred
+  background, a window, leaves or a car around the picture, and rain.
+- In a `world` people act: head in the hands, chin on a hand, holding things, arms up, seen from behind, a thought bubble, and a mood
+  that changes on a spoken phrase.
+- Three places: `kitchen`, `parking` (an empty car park, `"cars"` parks one) and `station` (an old gas station).
+- Three moving things: bills, jar and calculator.
+- `"wheel": false` for a `face` in a car: a passenger.
+
+### Changed
+- The guide recommends `world` for most scenes and keeps `face` and `idea` for a few strong moments.
+
+### Fixed
+- The fringe of the man, the woman and the girl hid one of their eyebrows from the front.
+
 ## 0.25.0 - 2026-12-28
 
 ### Added
