@@ -126,8 +126,11 @@ def transcribe(audio, out_json, model=DEFAULT_MODEL, spoken=None):
         media.run(["ffmpeg", "-v", "error", "-y", "-i", str(audio), "-ar", "16000", "-ac", "1", str(wav)])
         preset = dtw_preset(model)
         precise = ["-dtw", preset, "-nfa"] if preset else []        # flash attention would switch the timing off
-        media.run(["whisper-cli", "-m", str(model), "-f", str(wav), "-ojf", "--prompt", PROMPT, *precise,
-                   "-of", str(Path(tmp) / "out"), "-np"])
+        base = ["whisper-cli", "-m", str(model), "-f", str(wav), "-ojf", *precise, "-of", str(Path(tmp) / "out"), "-np"]
+        try:
+            media.run([*base, "--prompt", PROMPT])
+        except PackError:
+            media.run(base)              # some recordings crash whisper 1.9 when a prompt meets the precise timing
         data = json.loads((Path(tmp) / "out.json").read_text(errors="replace"))
     log = subprocess.run(["ffmpeg", "-i", str(audio), "-af", "silencedetect=noise=-35dB:d=0.15", "-f", "null", "-"],
                          capture_output=True, text=True).stderr
