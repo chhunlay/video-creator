@@ -125,7 +125,7 @@ preset: A
 | **A - Calm and funny** | a true story about one person, 5-8 minutes | `am_michael` 0.9 | about every 4 s |
 | **B - Fast and punchy** | a trick, a crime or a crazy fact, up to 4 minutes | `am_fenrir` 1.2 | about every 2 s |
 | **C - Big explainer** | one big question, 10-15 minutes | `am_michael` 0.95 | long shots that change inside |
-| **D - Best of all** | A, B and C in one: fast opening, calm story, one wide moment a chapter, 6-10 minutes | `am_michael` 0.93, opening 1.2 | 2 s, then 4 s, wide shots 8-12 s |
+| **D - Best of all** | A, B and C in one: fast opening, calm story, one wide moment a chapter, at least 11 minutes | `am_michael` 0.93, opening 1.2 | 2 s, then 4 s, wide shots 8-12 s |
 
 - The preset sets the voice and speed, and `ytvc draft` writes its look into `story.json`. Your own `voice:` or `speed:` in `script.md` wins.
 - `ytvc presets` lists them; `ytvc presets A` shows the writing and picture rules, the music that fits and the example video. Claude reads
