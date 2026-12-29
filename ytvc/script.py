@@ -3,6 +3,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import presets
 from .errors import PackError
 from .transcript import normalize
 
@@ -44,6 +45,7 @@ class Script:
     speed: float
     chapters: list[Chapter]
     voices: dict[str, tuple[str, float]] = field(default_factory=dict)   # character -> (voice, speed)
+    preset: str | None = None        # the letter of a preset, see presets
 
 
 def _voices(text, speed):
@@ -116,7 +118,7 @@ def _chapter(n, title, body, voices):
 
 def parse(path):
     """
-    Reads script.md: optional `---` front matter (title, voice, speed), then `# Chapter N: Title` sections.
+    Reads script.md: optional `---` front matter (title, preset, voice, speed, voices), then `# Chapter N: Title` sections.
     Marks inside a chapter are explained in _chapter().
 
     Parameters:
@@ -126,7 +128,7 @@ def parse(path):
     Script: Title, voice settings and chapters with their paragraphs.
 
     Raises:
-    PackError: Missing file, no chapters, an empty chapter or "&" in the title.
+    PackError: Missing file, no chapters, an empty chapter or "&" in the title, an unknown preset.
     """
     path = Path(path)
     if not path.exists():
@@ -143,8 +145,9 @@ def parse(path):
     title = meta.get("title") or re.sub(r"^\d+\.\s*", "", path.parent.name)
     if "&" in title:
         raise PackError("The title can't contain \"&\" (Premiere import breaks): write \"and\".")
+    preset = presets.get(meta["preset"]) if "preset" in meta else None
     try:
-        speed = float(meta.get("speed", DEFAULT_SPEED))
+        speed = float(meta.get("speed", preset.speed if preset else DEFAULT_SPEED))
     except ValueError:
         raise PackError(f"script.md: speed must be a number, not \"{meta['speed']}\".") from None
     voices = _voices(meta.get("voices", ""), speed)
@@ -158,4 +161,5 @@ def parse(path):
         chapters.append(ch)
     if not chapters:
         raise PackError("script.md has no chapters: start each one with a line like \"# Chapter 1: Title\".")
-    return Script(title, meta.get("voice", DEFAULT_VOICE), speed, chapters, voices)
+    voice = meta.get("voice", preset.voice if preset else DEFAULT_VOICE)
+    return Script(title, voice, speed, chapters, voices, preset.letter if preset else None)
