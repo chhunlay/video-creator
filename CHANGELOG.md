@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.34.0 - 2026-12-29
+
+### Added
+- Preset E, Ink Explainer: how something works, told as a ride with a small guide.
+- `ytvc/anim/ink.py`, the ink look for films: black outlines, one curved shadow, handwriting, speech bubbles, Penny the coin, and dark rooms with one
+  glowing light. It uses the Patrick Hand font, which comes with ytvc (SIL Open Font License).
+
 ## 0.33.3 - 2026-12-29
 
 ### Changed
