@@ -17,7 +17,7 @@ def write(folder, front):
 
 def test_every_preset_is_complete_and_usable(tmp_path):
     found = presets.every()
-    assert [p.letter for p in found] == ["A", "B", "C", "D"]
+    assert [p.letter for p in found] == ["A", "B", "C", "D", "E"]
     for p in found:
         assert p.name and p.about and p.example and p.writing and p.pictures and p.music
         assert .5 <= p.speed <= 2 and p.voice[2] == "_"
