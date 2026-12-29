@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.0 - 2026-12-29
+
+### Added
+- Ink look: people seen from the side and from behind, a grey crowd that closes around the hero (`gather`), split screens that slide in (`panels`), typed pages
+  (`page`), thought clouds with a picture (`thought`), a highlighter (`marker`), dashed routes on maps (`route`) and bright backgrounds (`bright`).
+
+### Changed
+- Preset E mixes day and night pictures and asks for these new views.
+
 ## 0.34.1 - 2026-12-29
 
 ### Fixed
