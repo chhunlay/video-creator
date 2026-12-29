@@ -1,4 +1,4 @@
-"""`ytvc animate`: renders every story.json scene that has an "anim" entry to "Scene N.mp4", timed to the voice."""
+"""`ytvc animate`: renders every story.json scene that has an "anim" entry to "Scenes/Scene N.mp4", timed to the voice."""
 import subprocess
 from multiprocessing import Pool
 from pathlib import Path
@@ -9,7 +9,7 @@ from PIL import Image
 from .. import pacing, script as script_mod, story as story_mod
 from ..build import load_chapters
 from ..errors import PackError
-from ..pack import PACK, scene_files
+from ..pack import PACK, SCENES as SCENES_DIR, scene_files
 from ..pacing import cut_times
 from ..timeline import _matches, frames, layout
 from . import spec as spec_mod
@@ -301,7 +301,7 @@ def animate(folder, preview=False, only=None, log=print, test=False, slow=False)
     """
     Renders the animated scenes of a story.
 
-    Videos go in the story folder as "Scene N.mp4" (then `ytvc check` takes them in like any scene). A scene that
+    Videos are written as "Scenes/Scene N.mp4" (then `ytvc check` takes them in like any scene). A scene that
     already has a file is skipped, never replaced: Premiere may be using it.
 
     Parameters:
@@ -352,7 +352,8 @@ def animate(folder, preview=False, only=None, log=print, test=False, slow=False)
                 out = out_dir / f"Scene {n:03d}.jpg"
                 render_preview(pool, spec, dur, rev, out)
             else:
-                out = folder / f"Scene {n}.mp4"
+                out = folder / SCENES_DIR / f"Scene {n}.mp4"
+                out.parent.mkdir(exist_ok=True)
                 log(f"Scene {n}: {spec['type']}, {dur:.1f} s")
                 render_video(pool, spec, dur, rev, out)
             written.append(out)
