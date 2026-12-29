@@ -123,3 +123,59 @@ def test_story_refuses_a_bad_lift(tmp_path, lift):
     (tmp_path / "story.json").write_text(json.dumps(raw))
     with pytest.raises(PackError, match="Calm.*lift"):
         story.load(tmp_path / "story.json")
+
+
+# ---- the finished mix
+from ytvc import mix  # noqa: E402
+from ytvc.xmeml import Clip  # noqa: E402
+
+np = pytest.importorskip("numpy")
+LAY = Layout({1: 0}, {1: 90}, 90, 90, [], [], [])
+
+
+def clip(path, level):
+    return Clip("x", path, 0, 90, level=level, level_keys=[(0, level), (90, level)])
+
+
+def test_a_mix_that_would_distort_is_turned_down_together(tmp_path):
+    f = tone(tmp_path / "loud.wav", 20)
+    voice, music = [clip(f, 1.0)], [clip(f, .5)]
+    mix.balance(voice, music, [], LAY, [(0, 90)])
+    assert voice[0].level / music[0].level == pytest.approx(2) and voice[0].level < 1
+    assert db(np.abs(mix.render(voice + music, 90)).max()) == pytest.approx(mix.CEILING, abs=.1)
+
+
+def test_a_good_mix_keeps_its_levels(tmp_path):
+    f = tone(tmp_path / "ok.wav", 0)
+    voice, music = [clip(f, 1.0)], [clip(f, .2)]
+    assert mix.balance(voice, music, [], LAY, [(0, 90)]) == [] and voice[0].level == 1.0
+
+
+@pytest.mark.parametrize("level, word", ((.01, "hard to hear"), (.9, "fights")))
+def test_music_at_the_wrong_level_is_reported(tmp_path, level, word):
+    f = tone(tmp_path / "t.wav", 0)
+    out = mix.balance([clip(f, 1.0)], [clip(f, level)], [], LAY, [(0, 90)])
+    assert len(out) == 1 and word in out[0]
+
+
+def test_a_sound_past_the_end_or_no_music_is_fine(tmp_path):
+    f = tone(tmp_path / "t.wav", 0)
+    assert mix.balance([clip(f, 1.0)], [], [Clip("s", f, 80, 170, level=1.0)], LAY, [(0, 90)]) == []
+
+
+def test_auto_level_puts_a_quiet_and_a_loud_track_at_the_same_place(tmp_path):
+    levels = []
+    for v in (-10, 5):
+        f = tone(tmp_path / f"{v}.wav", v)
+        st = SimpleNamespace(music=[SimpleNamespace(track="T", chapters=[1], level="auto", lift=6)])
+        audio.set_levels(st, LAY, lambda name, f=f: (f, 90), -16.0)
+        levels.append(db(st.music[0].level) + v)
+        assert media.loudness(f)[0] + db(st.music[0].level) == pytest.approx(-16 - audio.MUSIC_UNDER, abs=.3)
+    assert levels[0] == pytest.approx(levels[1], abs=.3)
+
+
+def test_a_sound_ends_with_the_video():
+    item = SimpleNamespace(name="Bell", level=.5)
+    lay = Layout({1: 0}, {1: 90}, 90, 100, [], [], [SimpleNamespace(item=item, start=70, end=0)])
+    c, = audio.sfx_clips(lay, lambda name: ("b.wav", 200))
+    assert c.end == 100 and c.level_keys[-1] == (30, 0.0)
