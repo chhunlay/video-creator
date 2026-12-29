@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.32.0 - 2026-12-29
+
+### Added
+- Presets: `preset: A` in `script.md` brings a whole way of making videos: voice, speed, look, music that fits, and rules for writing and drawing.
+  A is calm and funny, B fast and punchy, C a big explainer. Your own `voice:` and `speed:` still win.
+- `ytvc presets` lists them, `ytvc presets A` explains one.
+
 ## 0.31.0 - 2026-12-29
 
 ### Added
