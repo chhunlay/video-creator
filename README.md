@@ -16,6 +16,7 @@
 
 ## Features
 
+- **Presets**: `preset: A` in `script.md` brings a voice, speed, look and rules in one go; `ytvc presets` lists them ([Presets](#presets)).
 - **`ytvc script`**: finds the places in `script.md` where viewers may leave (no hook, nobody to care about, long explaining, no questions).
 - **`ytvc rough`**: the voice over simple sketches as a Premiere timeline, to judge the story before anything is drawn.
 - **`ytvc voice`**: speaks `script.md` with a free voice that runs on the Mac (Kokoro), with exact silences and a voice for every character,
@@ -57,7 +58,7 @@ Tested by rebuilding *The Wrong Turn That Started WWI*: all 83 cuts within 0.3 s
 ```bash
 brew install ffmpeg whisper-cpp
 python3 -m venv .venv && .venv/bin/pip install -e '.[dev,voice,anim,ai]'
-.venv/bin/pytest            # 954 tests
+.venv/bin/pytest            # 967 tests
 ```
 
 The Inter font downloads into `fonts/` on the first build, the Kokoro voice model (~340 MB) into
@@ -107,6 +108,28 @@ story.json, else `catalog.json`, else the file's own tags; an unknown artist is 
    `Scene 1.jpg` ... in the folder.
 7. `ytvc check "<folder>"`, `ytvc review "<folder>"` ([Review page](#review-page)), then `ytvc build "<folder>"`.
 8. Optional: `ytvc short "<folder>"` and `ytvc thumbnail "<folder>"` ([Shorts and thumbnails](#shorts-and-thumbnails)).
+
+### Presets
+
+A preset is a whole way of making videos behind one letter. Put `preset: A` at the top of `script.md`:
+
+```markdown
+---
+title: The Boy Who Did the Math
+preset: A
+---
+```
+
+| Preset | For | Voice | Pictures |
+|---|---|---|---|
+| **A - Calm and funny** | a true story about one person, 5-8 minutes | `am_michael` 0.9 | about every 4 s |
+| **B - Fast and punchy** | a trick, a crime or a crazy fact, up to 4 minutes | `am_fenrir` 1.2 | about every 2 s |
+| **C - Big explainer** | one big question, 10-15 minutes | `am_michael` 0.95 | long shots that change inside |
+
+- The preset sets the voice and speed, and `ytvc draft` writes its look into `story.json`. Your own `voice:` or `speed:` in `script.md` wins.
+- `ytvc presets` lists them; `ytvc presets A` shows the writing and picture rules, the music that fits and the example video. Claude reads
+  these before writing the script: the rules are advice, only the settings are applied by the tool.
+- A new preset is a new file such as `ytvc/presets/D.json` with the same keys as `A.json`, plus its letter in `tests/test_presets.py`.
 
 ### Script marks
 
@@ -459,6 +482,7 @@ ytvc/gfx.py         date / name / stat / list / plate / end graphics (qtrle argb
 ytvc/audio.py       voice loudness, music beds that duck, sound lanes, picture motion
 ytvc/pacing.py      pacing rules, cuts inside scenes, key words
 ytvc/script.py      script.md and its marks
+ytvc/presets/       the presets, one JSON file each
 ytvc/attention.py   script: where viewers may leave
 ytvc/rough.py       rough: voice and sketches
 ytvc/mix.py         listens to the finished mix
