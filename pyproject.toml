@@ -1,6 +1,6 @@
 [project]
 name = "youtube-video-creator"
-version = "0.33.3"
+version = "0.34.0"
 description = "Turns a story script or pack into a free voiceover and a ready-to-import Premiere Pro timeline."
 requires-python = ">=3.11"
 dependencies = ["pillow>=11"]
@@ -23,6 +23,7 @@ packages = ["ytvc", "ytvc.anim", "ytvc.presets"]
 
 [tool.setuptools.package-data]
 "ytvc.presets" = ["*.json"]
+"ytvc.anim" = ["*.ttf", "PatrickHand-OFL.txt"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
