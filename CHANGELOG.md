@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.34.1 - 2026-12-29
+
+### Fixed
+- Preset E shows its own example of a one-word list.
+
 ## 0.34.0 - 2026-12-29
 
 ### Added
