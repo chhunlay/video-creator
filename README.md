@@ -16,8 +16,11 @@
 
 ## Features
 
-- **`ytvc voice`**: speaks `script.md` with a free voice that runs on the Mac (Kokoro) and transcribes it.
-- **`ytvc draft`**: a first `story.json` (one scene per sentence) and a `Shot list.txt` for the pictures.
+- **`ytvc script`**: finds the places in `script.md` where viewers may leave (no hook, nobody to care about, long explaining, no questions).
+- **`ytvc rough`**: the voice over simple sketches as a Premiere timeline, to judge the story before anything is drawn.
+- **`ytvc voice`**: speaks `script.md` with a free voice that runs on the Mac (Kokoro), with exact silences and a voice for every character,
+  and transcribes it.
+- **`ytvc draft`**: a first `story.json` (a new picture at least every few seconds) and a `Shot list.txt` for the pictures.
 - **`ytvc animate`**: draws the scenes that have an `"anim"` entry as flat-vector animations timed to the voice
   (titles, icon rows, flows, comparisons, bar and pie charts, counters, a talking character, timelines, places, maps).
 - **`ytvc imagine`**: free AI pictures made on the Mac (FLUX.1 schnell) for scenes with an `"ai"` prompt.
@@ -34,6 +37,8 @@
     as transparent QuickTime Animation clips in `GFX vN/`,
   - every chapter's voice at the same loudness, as loud as it can go without clipping,
   - music per chapter with fades, kept low under the voice and rising in the pauses, sound effects on their words,
+  - a mix that is checked: nothing distorts, and the music can be heard under the voice,
+  - a stop on slow scenes for stories with `"pace": "fast"`,
   - pacing warnings: scenes held over 10 s, fewer than 3 scenes in the first 15 s, the same movement 3 times in a row,
   - `vN.changes.txt`, music credits, captions (`Captions/<title> vN.srt`) and a YouTube description
     with chapter timestamps,
@@ -52,7 +57,7 @@ Tested by rebuilding *The Wrong Turn That Started WWI*: all 83 cuts within 0.3 s
 ```bash
 brew install ffmpeg whisper-cpp
 python3 -m venv .venv && .venv/bin/pip install -e '.[dev,voice,anim,ai]'
-.venv/bin/pytest            # 763 tests
+.venv/bin/pytest            # 954 tests
 ```
 
 The Inter font downloads into `fonts/` on the first build, the Kokoro voice model (~340 MB) into
@@ -88,17 +93,48 @@ story.json, else `catalog.json`, else the file's own tags; an unknown artist is 
 
    Next paragraph (a short pause is left between paragraphs) ...
    ```
-2. `ytvc voice "<folder>"`: the chapter voiceovers and their transcripts (about 15 s for a minute of speech).
+   Marks in the text (never spoken; see [Script marks](#script-marks)) add silences, voices and key words.
+2. `ytvc script "<folder>"`, then `ytvc rough "<folder>"`: watch `<title> Rough vN` in Premiere once without stopping. Where it is boring, change
+   the script and make it again. Only go on when the story works.
+3. `ytvc voice "<folder>"` (already done by `ytvc rough`): the chapter voiceovers and their transcripts (about 15 s for a minute of speech).
    Write years as words ("eighteen twenty five"): the voice reads "1825." as a plain number.
    Changing the voice, speed or text later makes a new take (`Chapter 1 - take 2.wav`); old takes stay untouched.
-3. `ytvc draft "<folder>"`: `story.json` + `Shot list.txt`; Claude adds labels, sounds and music.
-4. Animated video: Claude gives scenes an `"anim"` entry ([Animated scenes](#animated-scenes)), checks
+4. `ytvc draft "<folder>"`: `story.json` + `Shot list.txt`; Claude adds labels, sounds and music.
+5. Animated video: Claude gives scenes an `"anim"` entry ([Animated scenes](#animated-scenes)), checks
    `ytvc animate --preview` (stills in `Pack Media/Animation previews/`), then `ytvc animate` writes `Scene N.mp4`.
-5. AI pictures: Claude gives scenes an `"ai"` prompt ([AI pictures](#ai-pictures)), then `ytvc imagine "<folder>"`.
+6. AI pictures: Claude gives scenes an `"ai"` prompt ([AI pictures](#ai-pictures)), then `ytvc imagine "<folder>"`.
    Own pictures: `ytvc build --placeholders "<folder>"` reviews the timing before they exist; save them as
    `Scene 1.jpg` ... in the folder.
-6. `ytvc check "<folder>"`, `ytvc review "<folder>"` ([Review page](#review-page)), then `ytvc build "<folder>"`.
-7. Optional: `ytvc short "<folder>"` and `ytvc thumbnail "<folder>"` ([Shorts and thumbnails](#shorts-and-thumbnails)).
+7. `ytvc check "<folder>"`, `ytvc review "<folder>"` ([Review page](#review-page)), then `ytvc build "<folder>"`.
+8. Optional: `ytvc short "<folder>"` and `ytvc thumbnail "<folder>"` ([Shorts and thumbnails](#shorts-and-thumbnails)).
+
+### Script marks
+
+```markdown
+---
+title: Two Knocks
+voice: am_michael
+voices: Agata = bf_emma 0.95, Doctor = bm_george
+---
+# Chapter 1: Night
+[show: you knock and wait]
+Tonight, you knock. [pause 2.5] *Nothing.*
+
+Agata: I'm still here.
+
+[big moment]
+And you open the door. What would *you* do?
+```
+
+| Mark | What it does |
+|---|---|
+| `[pause 2.5]` | exactly this much silence, up to 20 s |
+| `Agata: words` | said by the voice given to that name in `voices` (the number is its speed) |
+| `[show: ...]` | what the picture shows, written on the sketches of `ytvc rough` until the next line |
+| `*word*` | a key word: with `"key_words": true` it jumps on the screen when it is spoken |
+| `[big moment]` | goes before the line everything leads to, so `ytvc script` can judge the ending |
+
+`ytvc script` finds signs of boredom, not boredom itself: a script without warnings can still be dull. The rough version is the real test.
 
 ### From a story pack (your own voiceovers)
 
@@ -165,10 +201,26 @@ offline and each run replaces it; it never touches a timeline.
 - `offset` (seconds) nudges a label or sound; `motion` is `zoom_in`, `zoom_out`, `pan_left`, `pan_right` or `still`.
 - Reuse a picture as a stand-in by listing its scene number again.
 
+- `"pace": "fast"` stops `ytvc animate` and `ytvc build` when a picture stays over 6 s, or over 4 s on average (aim for 3). Split the scene, give it
+  `"cuts"`, or allow it with `"hold": true` on the scene; `--slow` allows everything once.
+- `"key_words": true` (bold style) shows the script's `*key words*` on animated scenes that have no `"pops"` of their own.
+- Music `"level": "auto"` measures the part of the track that plays and puts it 14 dB under the voice.
+- `"caption_fixes": {"Biccaxio": "Boccaccio"}` corrects the captions.
 - `hush` on a music entry lets the music nearly stop at a big moment:
   `"hush": [{"chapter": 1, "at": "the lights go out", "dur": 5}]` (`dur` in seconds; `nth` as above).
 
 ## Animated scenes
+
+Any animated scene can jump to other angles, and be tested before it is rendered:
+
+```json
+{"type": "alone", "who": "man", "cuts": [["nobody opens", 2.2, 960, 420], [4.5, 1.4, 500, 600]]}
+```
+
+- A cut is `[words or seconds, zoom 1-4, x, y]`: from there on the picture looks at x, y. Each one counts as a new picture for `"pace"`.
+- `ytvc animate` first draws every frame small, so a mistake shows before the rendering starts; `--test` stops after that.
+- Two texts for `"pops"` (bold style) talk to the viewer: `{"kind": "key", "text": "Nothing", "at": "nothing", "move": "slam"}` (also `drop`, `shake`,
+  `whisper`) and `{"kind": "ask", "text": "What would you do?", "options": ["Stay inside", "Open the door"]}`, with a bar that runs out in 4 s.
 
 Add `"anim"` to a scene in story.json and `ytvc animate "<folder>"` renders it to `Scene N.mp4` (1920x1080, 30 fps),
 exactly as long as the scene's slot. A scene that already has a file is skipped, never replaced
@@ -319,6 +371,9 @@ def sinking(c, t, dur, at):
 - `light` gives depth: `light.near(c, t, "rocks")` puts dark blurred shapes at the corners (also `kelp`, `leaves`, `branches`),
   `light.bokeh(c, t)` lets soft lights float in front, `light.wash(c, (x, y, radius, colour, strength))` colours the background, and
   `light.lit(c, draw)` gives what `draw(c)` paints a bright edge and a shadow side. The sea, its animals and `beings.ground` use it by themselves.
+- `from ytvc.anim.kit import *` brings the shared helpers: `line(c, t, "Hello?", x, y, start)` is a speech bubble that comes and goes, `react(c, "shock", x, y, t, start)`
+  a comic sign over a head (`sweat`, `question`, `idea`, `angry`, `love`, `dots`). `office` (Nora and Ugh) and `medieval` (you, Agata, the rooms, the
+  harbour, the flea) add people and places.
 - The camera moves by itself: it glides without resting and turns to a new place when the words in the shot's own `at("...")` are spoken.
   Lead it yourself with `"camera": [[null, 1.4, 500, 600], ["so heavy", 1.1, 960, 540]]` (from these words on: zoom 1-6, looking at x, y), or stop it with
   `"camera": false`. `"enter"` and `"leave"` (`down`, `up`, `right`, `left`) whip from one shot into the next; give both shots the same way.
@@ -402,14 +457,19 @@ ytvc/story.py       story.json loader
 ytvc/timeline.py    phrases -> frames, cuts on pauses
 ytvc/gfx.py         date / name / stat / list / plate / end graphics (qtrle argb)
 ytvc/audio.py       voice loudness, music beds that duck, sound lanes, picture motion
-ytvc/pacing.py      pacing warnings
+ytvc/pacing.py      pacing rules, cuts inside scenes, key words
+ytvc/script.py      script.md and its marks
+ytvc/attention.py   script: where viewers may leave
+ytvc/rough.py       rough: voice and sketches
+ytvc/mix.py         listens to the finished mix
 ytvc/xmeml.py       FCP7 XML writer
 ytvc/outputs.py     changes, captions, description, credits, version number
 ytvc/feedback.py    Claude Updater panel feedback
 ytvc/build.py       build command
 ytvc/review.py      Review.html, the page to check before Premiere
 ytvc/anim/          animate: spec checks, drawing kit, icons, scene types, maps, renderer; thumb.py thumbnails;
-                    film.py own shots, with beings.py, actor.py, tiles.py, sea.py, light.py and move.py to draw them
+                    film.py own shots, with beings.py, actor.py, tiles.py, sea.py, light.py and move.py to draw them;
+                    kit.py, office.py, medieval.py shared people, places and helpers
 ytvc/sounds.py      our own soft sound effects
 ytvc/short.py       vertical Shorts cut from the long video
 ytvc/imagine.py     AI pictures (FLUX.1 schnell via mflux)
