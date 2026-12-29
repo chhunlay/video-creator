@@ -4,7 +4,7 @@ import re
 from difflib import SequenceMatcher
 from pathlib import Path
 
-from . import media, pacing, script as script_mod, transcript
+from . import media, pacing, presets, script as script_mod, transcript
 from .errors import PackError
 from .pack import PACK, voice_file
 from .timeline import cut_time, find_phrase
@@ -130,6 +130,8 @@ def draft(folder, log=print):
     if out.exists():
         raise PackError("story.json already exists: delete or rename it first if you want a fresh draft.")
     sc = script_mod.parse(folder / "script.md")
+    look = presets.get(sc.preset).story if sc.preset else {}
+    gap = look.get("chapter_gap", CHAPTER_GAP)
     pack_dir = folder / PACK
     scenes, shots, n, t0 = [], [], 0, 0.0
     for ch in sc.chapters:
@@ -159,14 +161,15 @@ def draft(folder, log=print):
                 scenes.append({"scene": n, "chapter": ch.n, "from": scene_phrase(words, a, after)})
                 after = a + 1
                 shots.append(f"Scene {n:03d}  (ch.{ch.n}, {_clock(t0 + words[a].start)})  ... {' '.join(w.text for w in words[a:b])}")
-        t0 += media.probe(audio)["frames"] / media.FPS + CHAPTER_GAP
+        t0 += media.probe(audio)["frames"] / media.FPS + gap
     story = {
         "title": sc.title,
         "chapters": [{"n": ch.n, "title": ch.title} for ch in sc.chapters],
         "pace": "fast",
         **({"style": "bold", "key_words": True} if any(ch.keys for ch in sc.chapters) else {}),
-        "chapter_gap": CHAPTER_GAP,
+        "chapter_gap": gap,
         "end_hold": END_HOLD,
+        **look,
         "scenes": scenes,
         "labels": [],
         "sfx": [],
