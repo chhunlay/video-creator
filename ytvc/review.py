@@ -115,7 +115,7 @@ def make(folder):
 
     with ThreadPoolExecutor(4) as pool:
         cards = list(pool.map(card, lay.scenes, lay.scenes[1:] + [None]))
-    held = {id(p): sec for p, sec in pacing.long_scenes(lay)}
+    held = {id(p): sec for p, sec in pacing.long_scenes(lay, transcripts)}
     for c in cards:
         if id(c.placed) in held:
             c.problems.append(f"Held longer than {pacing.MAX_SCENE:g} s")
