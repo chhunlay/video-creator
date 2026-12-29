@@ -9,6 +9,7 @@ from .errors import PackError
 from .pack import PACK, voice_file, voice_take
 
 PARAGRAPH_GAP = 0.45            # seconds of silence between paragraphs
+QUIET = 0.008                   # below this a sample is the engine's silence, not speech
 MODEL_DIR = Path.home() / "Library/Application Support/ytvc/kokoro"
 MODEL_URL = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/"
 MODEL_FILES = ("kokoro-v1.0.onnx", "voices-v1.0.bin")
@@ -44,7 +45,48 @@ class KokoroEngine:
 
 
 def _signature(chapter, sc):
-    return f"voice={sc.voice} speed={sc.speed}\n\n{chapter.text}\n"
+    """Everything that changes how a chapter sounds. Without marks it is the same as before there were any, so old voiceovers stay."""
+    cues = [f"{i}:{x.speaker or ''}{sc.voices.get(x.speaker, '')}:{x.pause}" for i, x in enumerate(chapter.lines) if x.speaker or x.pause is not None]
+    cues = ([f"lead:{chapter.lead}"] if chapter.lead else []) + cues
+    return f"voice={sc.voice} speed={sc.speed}" + (f" cues={'; '.join(cues)}" if cues else "") + f"\n\n{chapter.text}\n"
+
+
+def _trim(samples, rate, head, tail):
+    """Speech without the engine's own quiet edges, so that a written pause has exactly its length."""
+    import numpy as np
+    loud = np.flatnonzero(np.abs(samples) > QUIET)
+    if not len(loud):
+        return samples
+    a = max(0, loud[0] - int(rate * .03)) if head else 0
+    b = loud[-1] + int(rate * .1) if tail else len(samples)
+    return samples[a:b]
+
+
+def _speak(chapter, sc, engine):
+    """A chapter as (samples, rate): every line in the voice of its speaker, with its pause after it."""
+    import numpy as np
+    ends = {id(x) for x in _last_lines(chapter)}
+    parts, rate, cut = [], None, bool(chapter.lead)
+    for x in chapter.lines:
+        samples, rate = engine.speak(x.text, *sc.voices.get(x.speaker, (sc.voice, sc.speed)))
+        written = x.pause is not None
+        parts.append(_trim(np.asarray(samples, dtype="float32"), rate, cut, written))
+        if written or x is not chapter.lines[-1]:
+            gap = x.pause if written else PARAGRAPH_GAP if id(x) in ends else 0.0
+            parts.append(np.zeros(int(rate * gap), dtype="float32"))
+        cut = written
+    return np.concatenate([np.zeros(int(rate * chapter.lead), dtype="float32"), *parts]), rate
+
+
+def _last_lines(chapter):
+    """The line that ends each paragraph."""
+    k = -1
+    for text in chapter.paragraphs:
+        said = ""
+        while said != text:
+            k += 1
+            said = f"{said} {chapter.lines[k].text}".strip()
+        yield chapter.lines[k]
 
 
 def _write_wav(samples, rate, path):
@@ -84,7 +126,6 @@ def make(folder, engine=None, force=False, listen=True, log=print):
     Returns:
     list[int]: The chapter numbers that were (re)made.
     """
-    import numpy as np
     folder = Path(folder)
     sc = script_mod.parse(folder / "script.md")
     pack_dir = folder / PACK
@@ -99,14 +140,11 @@ def make(folder, engine=None, force=False, listen=True, log=print):
             continue
         engine = engine or KokoroEngine()
         log(f"Chapter {ch.n}: speaking {len(ch.text.split())} words ({sc.voice})...")
-        parts, rate = [], None
-        for para in ch.paragraphs:
-            samples, rate = engine.speak(para, sc.voice, sc.speed)
-            parts += [np.asarray(samples, dtype="float32"), np.zeros(int(rate * PARAGRAPH_GAP), dtype="float32")]
+        samples, rate = _speak(ch, sc, engine)
         # never replace a voiceover Premiere may have imported: a new voice is the next take
         wav = pack_dir / (f"Chapter {ch.n} - take {voice_take(current.name, ch.n) + 1}.wav" if current
                           else f"Chapter {ch.n}.wav")
-        _write_wav(np.concatenate(parts[:-1]), rate, wav)
+        _write_wav(samples, rate, wav)
         sig_file.write_text(sig)
         made.append(ch.n)
         old = pack_dir / "Transcript" / f"Chapter {ch.n}.json"
