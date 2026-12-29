@@ -1,0 +1,23 @@
+{
+  "name": "Big explainer",
+  "about": "A long, calm journey into one big question about science, money or society, with rich landscapes.",
+  "example": "16. The Deepest Place on Earth",
+  "voice": "am_michael",
+  "speed": 0.95,
+  "story": {"style": "bold", "pace": "free", "key_words": false, "chapter_gap": 1.0, "end_hold": 4.0},
+  "music": ["Ascending the Vale", "Lightless Dawn", "Unanswered Questions", "Forest Lullabye", "The Descent", "Echoes of Time v2"],
+  "writing": [
+    "10 to 15 minutes, 8 to 10 chapters.",
+    "One big question and one picture that carries the whole video, such as a dive or a pit.",
+    "Compare every big number with something from daily life.",
+    "One surprise in every chapter; the last chapter gives hope or a new way to look at it.",
+    "Every fact has a source in Sources.md."
+  ],
+  "pictures": [
+    "Long film shots of 10 to 20 seconds that change inside, with a camera that never rests.",
+    "Light and depth: coloured lights, blurred near shapes, soft floating lights.",
+    "Very little text on the screen: 1 to 4 words at a time.",
+    "The music nearly stops at the big moments.",
+    "Copy the helpers from Animation/dive_kit.py of the example."
+  ]
+}
