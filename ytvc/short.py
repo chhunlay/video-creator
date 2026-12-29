@@ -298,8 +298,10 @@ def build_short(folder, k, library=DEFAULT_LIBRARY, log=print):
             pool.close()
         over.unlink(missing_ok=True)
 
-    voice = [xmeml.Clip(f"Chapter {sh.chapter}", files[sh.chapter], 0, total, frames(a),
-                        level=audio.measure_voice(files)[sh.chapter])]
+    gains = audio.measure_voice(files)
+    voice = [xmeml.Clip(f"Chapter {sh.chapter}", files[sh.chapter], 0, total, frames(a), level=gains[sh.chapter])]
+    if any(m.level == "auto" for m in st.music):
+        audio.set_levels(st, lay, lambda name: find_asset(pack_dir, library, "Music", name), audio.voice_level(files, gains))
     talk = [(max(s, A) - A, min(e, B) - A) for s, e in audio.speech(lay, transcripts) if s < B and e > A]
     music, used = [], []
     if sh.music:
