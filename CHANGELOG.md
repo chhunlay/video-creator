@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.33.1 - 2026-12-29
+
+### Changed
+- Preset D makes videos of at least 11 minutes.
+
 ## 0.33.0 - 2026-12-29
 
 ### Added
