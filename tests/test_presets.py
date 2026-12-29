@@ -17,7 +17,7 @@ def write(folder, front):
 
 def test_every_preset_is_complete_and_usable(tmp_path):
     found = presets.every()
-    assert [p.letter for p in found] == ["A", "B", "C"]
+    assert [p.letter for p in found] == ["A", "B", "C", "D"]
     for p in found:
         assert p.name and p.about and p.example and p.writing and p.pictures and p.music
         assert .5 <= p.speed <= 2 and p.voice[2] == "_"
@@ -75,6 +75,12 @@ def test_draft_takes_the_look_of_the_preset(tmp_path):
     raw = drafted(tmp_path, "preset: A\n")
     for key, value in presets.get("A").story.items():
         assert raw[key] == value
+
+
+def test_the_mix_has_a_faster_voice_for_the_opening(tmp_path):
+    sc = script.parse(write(tmp_path, "preset: D\nvoices: Hook = am_michael 1.2\n"))
+    assert sc.voices["Hook"][0] == sc.voice and sc.voices["Hook"][1] > sc.speed
+    assert any("Hook = am_michael 1.2" in rule for rule in presets.get("D").writing)
 
 
 def test_draft_without_a_preset_stays_fast(tmp_path):
