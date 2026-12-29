@@ -20,8 +20,12 @@
     "Start the film with from ytvc.anim.ink import * and draw with its helpers: shape, block, ball, someone, penny, talks, writes, wall, dark, corners, bolt.",
     "A new film shot about every 3 seconds.",
     "Penny the coin is the guide: seen in most scenes, riding the thing that travels.",
-    "Dull colours. In dark places one light glows: draw the scene, then dark(...), then corners(...), and the bubbles last so they stay white.",
-    "A black screen where one line writes itself (writes) at a turn in the story, about once every 30 seconds.",
+    "Mix day and night: about half of the pictures bright and flat (bright), and dark ones with one glowing light for night, machines and danger: draw the scene, then dark(...), then corners(...), and the bubbles last so they stay white.",
+    "The hero in colour, everybody else grey (nobody_). Use gather when a crowd closes around somebody.",
+    "Turn people: view=\"left\" or \"right\" when they talk to each other or look at a thing, \"back\" for people in front. A big head looking at something counts as one view, not every shot from the front.",
+    "Lists of two to four things: split screens that slide in on each word (panels), once or twice a chapter.",
+    "Thoughts in a cloud with a picture (thought), facts on paper with a highlighter (marker), journeys as a dashed line on a map (route).",
+    "A white or black page where one or two lines type themselves (page) at a turn in the story, about once every 30 seconds.",
     "White bubbles with a second joke, away from faces and signs.",
     "A small sound for what is seen (a door, a switch, paper), quiet music, and a hush before the best joke."
   ]
