@@ -329,5 +329,7 @@ def build_short(folder, k, library=DEFAULT_LIBRARY, log=print):
     desc = f"{sh.title}\n\n#Shorts\n"
     if used or sfx:
         desc += "\n" + outputs.credits([(m.track, m.artist) for m in used], bool(sfx))
-    (folder / f"{seq} description.txt").write_text(desc)
+    youtube = folder / outputs.YOUTUBE
+    youtube.mkdir(exist_ok=True)
+    (youtube / f"{seq} description.txt").write_text(desc)
     return xml, warnings
