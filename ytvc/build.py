@@ -201,8 +201,10 @@ def build(folder, library=DEFAULT_LIBRARY, log=print, placeholders=False, slow=F
     (folder / f"{seq}.changes.txt").write_text(outputs.changes_txt(st.changes))
     used = list(dict.fromkeys((m.track, m.artist) for m in st.music))
     credit = outputs.credits(used, any(not fx.name.startswith("Soft ") for fx in st.sfx))
-    (folder / outputs.CREDITS_FILE).write_text(credit)
-    (folder / f"{seq} description.txt").write_text(outputs.description(st, lay, credit))
+    youtube = folder / outputs.YOUTUBE
+    youtube.mkdir(exist_ok=True)
+    (youtube / outputs.CREDITS_FILE).write_text(credit)
+    (youtube / f"{seq} description.txt").write_text(outputs.description(st, lay, credit))
     caps = folder / "Captions"
     caps.mkdir(exist_ok=True)
     (caps / f"{seq}.srt").write_text(outputs.srt(transcripts, lay.chapter_start, fixes=st.caption_fixes))
