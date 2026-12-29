@@ -24,6 +24,7 @@ class SceneRef:
     phrase: str
     motion: str | None = None
     anim: dict | None = None         # drawn by `ytvc animate` (see ytvc/anim/spec.py)
+    hold: bool = False               # long on purpose, for "pace": "fast"
     ai: dict | str | None = None     # AI picture prompt for `ytvc imagine`: "text" or {"prompt", "seed"}
 
 
@@ -59,7 +60,7 @@ class Sfx:
 class Music:
     track: str
     chapters: list[int]
-    level: float = 0.08         # under the voice
+    level: float | str = 0.08   # under the voice; "auto" measures the track (audio.set_levels)
     lift: float = 6.0           # dB louder in pauses, 0 = always at `level`
     hush: list = field(default_factory=list)   # [{"chapter", "at", "dur", "nth"}]: the music nearly stops on these words
     artist: str | None = None   # None: taken from the library catalog or the file's tags
@@ -89,6 +90,9 @@ class Story:
     shorts: list[Short] = field(default_factory=list)
     thumbnail: dict | None = None    # {"text", "highlight", "icon", "mood"} for `ytvc thumbnail`
     style: str = "classic"           # how animations are drawn (anim_spec.STYLES)
+    pace: str = "free"               # "fast": the build stops when pictures stay too long (pacing.require)
+    key_words: bool = False          # the *marked* words of script.md jump on the screen when they are spoken
+    caption_fixes: dict = field(default_factory=dict)    # wrong word in the transcript -> how it is written
     ai_style: str | None = None      # style words added to every AI picture prompt
 
 
@@ -169,11 +173,20 @@ def load(path):
         thumbnail=raw.get("thumbnail"),
         ai_style=raw.get("ai_style"),
         style=raw.get("style", "classic"),
+        pace=raw.get("pace", "free"),
+        key_words=raw.get("key_words", False),
+        caption_fixes=raw.get("caption_fixes", {}),
     )
     if "&" in st.title:
         raise PackError("The title can't contain \"&\" (Premiere import breaks): write \"and\".")
     if st.style not in anim_spec.STYLES:
         raise PackError(f"story.json: unknown style \"{st.style}\" (use {', '.join(anim_spec.STYLES)}).")
+    if st.pace not in ("free", "fast"):
+        raise PackError(f"story.json: \"pace\" must be \"fast\" or \"free\", not \"{st.pace}\".")
+    if st.key_words not in (True, False) or (st.key_words and st.style != "bold"):
+        raise PackError("story.json: \"key_words\" is true or false, and needs \"style\": \"bold\".")
+    if not isinstance(st.caption_fixes, dict) or not all(isinstance(x, str) and x.strip() for kv in st.caption_fixes.items() for x in kv):
+        raise PackError("story.json: \"caption_fixes\" must be like {\"Biccaxio\": \"Boccaccio\"}.")
     for lb in st.labels:
         if lb.type not in LABEL_TYPES:
             raise PackError(f"Unknown label type \"{lb.type}\" for \"{lb.text}\" (use {', '.join(LABEL_TYPES)}).")
@@ -191,6 +204,8 @@ def load(path):
             if not isinstance(it, dict) or "text" not in it:
                 raise PackError(f"List \"{lb.text}\": every item needs \"text\" (and \"date\", \"at\" or \"delay\").")
     for m in st.music:
+        if m.level != "auto" and (isinstance(m.level, bool) or not isinstance(m.level, (int, float)) or not 0 <= m.level <= 4):
+            raise PackError(f"Music \"{m.track}\": \"level\" must be \"auto\" or a number up to 4.")
         if isinstance(m.lift, bool) or not isinstance(m.lift, (int, float)) or not 0 <= m.lift <= MAX_LIFT:
             raise PackError(f"Music \"{m.track}\": \"lift\" must be 0-{MAX_LIFT} (dB louder in pauses, 0 = off).")
         for h in m.hush if isinstance(m.hush, list) else [None]:
