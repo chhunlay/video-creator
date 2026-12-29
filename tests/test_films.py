@@ -297,3 +297,61 @@ def test_bodies_react_after_a_beat_and_calm_down():
         assert move.kick(.9) == 0 and max(move.kick(1 + i / 30) for i in range(12)) > .4 and abs(move.kick(2.3)) < .01
     finally:
         move._now["beats"] = ()
+
+
+# ---- cuts, key words and the test of every frame
+BROKEN = '''
+from ytvc.anim import draw as d
+def fine(c, t, dur, at):
+    d.circle(c, 960, 540, 300); d.fill(c, (1, 0, 0))
+def breaks(c, t, dur, at):
+    if 1 < t < 1.2:
+        raise ZeroDivisionError("a door of no width")
+    at("the")
+'''
+
+
+def test_the_rehearsal_names_every_scene_that_breaks(folder):
+    from multiprocessing import Pool
+    root, _ = folder
+    file = f"Animation/broken_{root.name.replace('-', '_')}.py"
+    (root / file).write_text(BROKEN)
+    fine, bad = (render.ready(entry(file, s), root, WORDS, 0, 0) for s in ("fine", "breaks"))
+    with Pool(2) as pool:
+        render.rehearse(pool, [(1, fine, 2.0, [])])
+        with pytest.raises(PackError, match=r"Scene 7 at 1.03 s \(5 frame.*no width") as e:
+            render.rehearse(pool, [(1, fine, 2.0, []), (7, bad, 2.0, [])])
+    assert "Scene 1 " not in str(e.value)
+
+
+def test_a_phrase_that_means_a_later_time_is_noted(folder):
+    root, _ = folder
+    file = f"Animation/broken_{root.name.replace('-', '_')}.py"
+    (root / file).write_text(BROKEN)
+    late = render.ready(entry(file, "breaks"), root, WORDS, 105, 0)                 # the scene starts after the first "the"
+    assert "said 2 times" in next(film.repeated(late, 2.0))
+    assert not list(film.repeated(render.ready(entry(file, "breaks"), root, WORDS, 15, 0), 2.0))
+
+
+@pytest.mark.parametrize("kind", ("film", "alone"))
+def test_a_cut_jumps_to_another_angle(folder, kind):
+    root, file = folder
+    s = entry(file) if kind == "film" else {"type": "alone", "who": "man"}
+    s = render.ready(dict(s, cuts=[["dark", 3, 960, 540]], _style="bold"), root, WORDS, 0, 0)
+    plain = {k: v for k, v in s.items() if k != "_cuts"}
+    assert render.draw_frame((s, 5.0, [], 1.5)) == render.draw_frame((plain, 5.0, [], 1.5))
+    assert render.draw_frame((s, 5.0, [], 2.5)) != render.draw_frame((plain, 5.0, [], 2.5))
+
+
+@pytest.mark.parametrize("cuts", ("x", [], [["a", 9, 1, 1]], [[0, 2, 1, 1]], [["a", 2, 1]], [[True, 2, 1, 1]]))
+def test_wrong_cuts_are_refused(cuts):
+    with pytest.raises(PackError, match="cut"):
+        spec.validate({"type": "alone", "who": "man", "cuts": cuts}, "Scene 1", "bold")
+
+
+def test_key_words_go_on_scenes_without_texts_of_their_own():
+    s, keys = {"type": "alone", "who": "man", "_style": "bold"}, [("Nothing", 40), ("one", 200)]
+    got = render.key_words(s, keys, 30, 120)
+    assert [p["text"] for p in got["pops"]] == ["Nothing"] and render.reveals(got, 30, 120, WORDS, 0, "Scene 1") == [pytest.approx(1 / 3)]
+    busy = dict(s, pops=[{"kind": "word", "text": "x"}])
+    assert render.key_words(busy, keys, 30, 120) is busy and render.key_words(s, keys, 130, 150) is s
