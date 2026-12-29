@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.33.3 - 2026-12-29
+
+### Changed
+- Preset D is now called Animated Documentary (it was "best of all"); the letter and its rules stay the same.
+
 ## 0.33.2 - 2026-12-29
 
 ### Changed
