@@ -58,7 +58,7 @@ Tested by rebuilding *The Wrong Turn That Started WWI*: all 83 cuts within 0.3 s
 ```bash
 brew install ffmpeg whisper-cpp
 python3 -m venv .venv && .venv/bin/pip install -e '.[dev,voice,anim,ai]'
-.venv/bin/pytest            # 985 tests
+.venv/bin/pytest            # 996 tests
 ```
 
 The Inter font downloads into `fonts/` on the first build, the Kokoro voice model (~340 MB) into
@@ -126,7 +126,7 @@ preset: A
 | **B - Fast and punchy** | a trick, a crime or a crazy fact, up to 4 minutes | `am_fenrir` 1.2 | about every 2 s |
 | **C - Big explainer** | one big question, 10-15 minutes | `am_michael` 0.95 | long shots that change inside |
 | **D - Animated Documentary** | a true story with the best of A, B and C: fast opening, calm story, one wide moment a chapter, 11-12 minutes | `am_michael` 0.93, opening 1.2 | 2 s, then 4 s, wide shots 8-12 s |
-| **E - Ink Explainer** | how something works, told as a ride with a small guide, 8-12 minutes | `am_michael` 0.92 | about every 3 s, ink outlines, one glowing light |
+| **E - Ink Explainer** | how something works, told as a ride with a small guide, 8-12 minutes | `am_michael` 0.92 | about every 3 s, ink outlines, day and night, split screens |
 
 - The preset sets the voice and speed, and `ytvc draft` writes its look into `story.json`. Your own `voice:` or `speed:` in `script.md` wins.
 - `ytvc presets` lists them; `ytvc presets A` shows the writing and picture rules, the music that fits and the example video. Claude reads
@@ -401,6 +401,9 @@ def sinking(c, t, dur, at):
   harbour, the flea) add people and places.
 - `from ytvc.anim.ink import *` brings all of that plus the ink look of preset E: `someone(...)` and `penny(...)` are the characters, `talks(...)` a bubble,
   `writes(...)` a line that writes itself, and `dark(c, ((x, y, radius, strength, colour),))` makes night with lights that glow.
+  `someone(..., view="left")` turns a person (`right`, `back`), `gather(...)` lets a grey crowd close around the hero, `panels(...)` is a split screen
+  that slides in, `page(...)` types lines on an empty page, `thought(...)` is a cloud with a picture, `marker(...)` a highlighter, `route(...)` a dashed
+  line on a map and `bright(...)` a flat daytime background.
 - The camera moves by itself: it glides without resting and turns to a new place when the words in the shot's own `at("...")` are spoken.
   Lead it yourself with `"camera": [[null, 1.4, 500, 600], ["so heavy", 1.1, 960, 540]]` (from these words on: zoom 1-6, looking at x, y), or stop it with
   `"camera": false`. `"enter"` and `"leave"` (`down`, `up`, `right`, `left`) whip from one shot into the next; give both shots the same way.
