@@ -56,8 +56,8 @@ def test_build_writes_v1_then_v2_without_touching_v1(story_folder):
     assert (folder / "GFX v2" / "GFX N01 - The Man.mov").exists()
     assert (folder / "Pack Media" / "Music" / "Calm.mp3").exists()
     assert (folder / "Test Story v2.changes.txt").read_text() == "- First cut\n"
-    assert (folder / "Test Story v2 description.txt").read_text().startswith("0:00 The Fall")
-    assert "\"Calm\"" in (folder / outputs.CREDITS_FILE).read_text()
+    assert (folder / "YouTube" / "Test Story v2 description.txt").read_text().startswith("0:00 The Fall")
+    assert "\"Calm\"" in (folder / "YouTube" / outputs.CREDITS_FILE).read_text()
 
 
 def test_missing_scene_file_names_the_scene(story_folder):
@@ -101,7 +101,7 @@ def test_artist_comes_from_library_catalog(story_folder):
     folder, lib = story_folder
     (lib / "catalog.json").write_text(json.dumps({"music": {"Calm": {"file": "Calm.mp3", "artist": "Asher Fulero"}}}))
     xml, warnings = build.build(folder, lib, log=lambda *a: None)
-    credit = (folder / outputs.CREDITS_FILE).read_text()
+    credit = (folder / "YouTube" / outputs.CREDITS_FILE).read_text()
     assert "\"Calm\" Asher Fulero" in credit and "Kevin MacLeod" not in credit
     assert "Calm - Asher Fulero" in xml.read_text()
 
