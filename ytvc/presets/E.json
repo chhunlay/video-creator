@@ -1,0 +1,28 @@
+{
+  "name": "Ink Explainer",
+  "about": "How something works, told as a ride: a small guide shrinks down and travels through the machine. Ink outlines, dark rooms, one glowing light.",
+  "example": "25. What Happens When You Tap Your Card (30 second sample)",
+  "voice": "am_michael",
+  "speed": 0.92,
+  "story": {"style": "bold", "pace": "fast", "key_words": false, "chapter_gap": 0, "end_hold": 2.4},
+  "music": ["Unanswered Questions", "Lightless Dawn", "Echoes of Time v2"],
+  "writing": [
+    "8 to 12 minutes, about 150 words a minute, 6 to 9 chapters.",
+    "First 25 seconds: say what the thing is, one surprising number, then three questions the viewer has about it.",
+    "Then \"we're going to shrink down\": follow one small everyday thing (a tap, a message, a suitcase) through the whole system, from start to end.",
+    "Short sentences: about 7 words, and every third one 4 words or less. Lists become one word each: \"Fence. Gate. Guard.\"",
+    "Explain every hard word at once with something from daily life, and use no more than one new word at a time.",
+    "A dry joke every 20 to 30 seconds, often one short line in another voice, such as Computer = bm_george 0.9.",
+    "Every chapter ends on the next problem. The last chapter brings the answer back to the person who asked.",
+    "Every number and fact is true: check it and list the sources."
+  ],
+  "pictures": [
+    "Start the film with from ytvc.anim.ink import * and draw with its helpers: shape, block, ball, someone, penny, talks, writes, wall, dark, corners, bolt.",
+    "A new film shot about every 3 seconds.",
+    "Penny the coin is the guide: seen in most scenes, riding the thing that travels.",
+    "Dull colours. In dark places one light glows: draw the scene, then dark(...), then corners(...), and the bubbles last so they stay white.",
+    "A black screen where one line writes itself (writes) at a turn in the story, about once every 30 seconds.",
+    "White bubbles with a second joke, away from faces and signs.",
+    "A small sound for what is seen (a door, a switch, paper), quiet music, and a hush before the best joke."
+  ]
+}
