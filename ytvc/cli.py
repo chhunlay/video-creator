@@ -124,7 +124,7 @@ def cmd_thumbnail(args):
     except ImportError:
         raise PackError("Thumbnails need pycairo: run  .venv/bin/pip install -e \".[anim]\"") from None
     for f in thumb.make(args.folder):
-        print(f"Thumbnail: Thumbnails/{f.name}")
+        print(f"Thumbnail: YouTube/Thumbnails/{f.name}")
 
 
 def cmd_sounds(args):
