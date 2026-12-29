@@ -1,0 +1,22 @@
+{
+  "name": "Fast and punchy",
+  "about": "Short, quick and loud, for a trick, a crime or a crazy fact: fast voice, new picture every 2 seconds.",
+  "example": "23. The Man Who Sold the Eiffel Tower (30 second sample)",
+  "voice": "am_fenrir",
+  "speed": 1.2,
+  "story": {"style": "bold", "pace": "fast", "key_words": false, "chapter_gap": 0, "end_hold": 1.6},
+  "music": ["Wholesome"],
+  "writing": [
+    "30 seconds to 4 minutes, about 185 words a minute.",
+    "Start in the middle of the trouble: the crazy thing happens in the first sentence.",
+    "Short sentences. Something changes in every one.",
+    "Ask the viewer a question, then answer it at once.",
+    "End on a twist or a cliffhanger."
+  ],
+  "pictures": [
+    "A new film shot about every 2 seconds, never over 6.",
+    "Things have faces and react; big signs, stamps and stacks of money.",
+    "Characters shout short lines in their own voices.",
+    "Copy the helpers from Animation/eiffel.py of the example."
+  ]
+}
