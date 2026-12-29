@@ -1,10 +1,10 @@
-"""The `ytvc` command: check, listen, script, voice, rough, draft, animate, imagine, review, build, short, thumbnail, feedback."""
+"""The `ytvc` command: check, listen, script, voice, rough, draft, animate, imagine, review, build, short, thumbnail, sounds, feedback, presets."""
 import argparse
 import sys
 import webbrowser
 from pathlib import Path
 
-from . import __version__, attention, build, draft, feedback, imagine, pack, review, short, story, transcript, voice
+from . import __version__, attention, build, draft, feedback, imagine, pack, presets, review, short, story, transcript, voice
 from .errors import PackError
 
 
@@ -140,6 +140,15 @@ def cmd_feedback(args):
     print(feedback.summary(args.folder))
 
 
+def cmd_presets(args):
+    if args.letter:
+        print(presets.describe(presets.get(args.letter)))
+        return
+    for p in presets.every():
+        print(f"{p.letter} - {p.name}: {p.about}")
+    print("Put \"preset: A\" at the top of script.md to use one; `ytvc presets A` shows its rules.")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="ytvc", description="Story pack -> Premiere Pro timeline.")
     ap.add_argument("--version", action="version", version=f"ytvc {__version__}")
@@ -157,10 +166,14 @@ def main(argv=None):
                             ("short", cmd_short, "build vertical Shorts from story.json \"shorts\""),
                             ("thumbnail", cmd_thumbnail, "make three thumbnail designs"),
                             ("sounds", cmd_sounds, "make our own soft sound effects for the library"),
-                            ("feedback", cmd_feedback, "show the newest Premiere markers / edits")):
+                            ("feedback", cmd_feedback, "show the newest Premiere markers / edits"),
+                            ("presets", cmd_presets, "list the presets, or explain one")):
         p = sub.add_parser(name, help=help_)
         if name == "sounds":
             p.add_argument("folder", type=Path, nargs="?", default=build.DEFAULT_LIBRARY, help="the sound library")
+        elif name == "presets":
+            p.add_argument("letter", nargs="?", help="explain this one")
+            p.set_defaults(folder=Path("."))
         else:
             p.add_argument("folder", type=Path, help="the story folder")
         p.set_defaults(fn=fn)
