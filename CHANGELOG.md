@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.33.0 - 2026-12-29
+
+### Added
+- Preset D, best of all: the fast opening of B, the calm and funny story of A, and one wide, quiet moment of C in every chapter.
+
 ## 0.32.0 - 2026-12-29
 
 ### Added
