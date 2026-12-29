@@ -7,6 +7,7 @@ import cairo
 from PIL import Image, ImageDraw
 
 from .. import story as story_mod
+from ..outputs import YOUTUBE
 from . import draw as d
 from .icons import icon
 
@@ -146,7 +147,7 @@ def next_set(out_dir, title):
 
 def make(folder):
     """
-    Writes the three thumbnail designs as "Thumbnails/<title> thumbnail vN A/B/C.jpg" (1280x720, under 2 MB).
+    Writes the three thumbnail designs as "YouTube/Thumbnails/<title> thumbnail vN A/B/C.jpg" (1280x720, under 2 MB).
 
     A new set gets the next N, so earlier sets are kept for comparison.
 
@@ -159,8 +160,8 @@ def make(folder):
     folder = Path(folder)
     st = story_mod.load(folder / "story.json")
     opts = settings(st)
-    out_dir = folder / "Thumbnails"
-    out_dir.mkdir(exist_ok=True)
+    out_dir = folder / YOUTUBE / "Thumbnails"
+    out_dir.mkdir(parents=True, exist_ok=True)
     n = next_set(out_dir, st.title)
     out = []
     for letter, fn in DESIGNS:
