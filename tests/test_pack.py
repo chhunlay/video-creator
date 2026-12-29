@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from ytvc import media, pack
+from ytvc import errors, media, pack
 
 
 def test_scene_number_from_generator_names():
@@ -83,3 +83,19 @@ def test_contact_sheet_takes_a_clip_shorter_than_a_second(tmp_path):
     with Image.open(tmp_path / "Contact sheet.jpg") as im:
         r, g, b = im.getpixel((120, 90))
     assert r > 180 and g < 60 and b < 60
+
+
+def test_scenes_are_found_in_their_own_folder_and_in_the_story_folder(tmp_path):
+    (tmp_path / "Scenes").mkdir()
+    new, old = tmp_path / "Scenes" / "Scene 1.mp4", tmp_path / "Scene_02_-_A_man.jpg"
+    for f in (new, old, tmp_path / "Scenes" / ".DS_Store"):
+        f.write_bytes(b"x")
+    assert pack.scene_files(tmp_path) == {1: new, 2: old}
+
+
+def test_the_same_scene_in_both_places_is_an_error(tmp_path):
+    (tmp_path / "Scenes").mkdir()
+    for f in (tmp_path / "Scenes" / "Scene 1.mp4", tmp_path / "Scene 1.jpg"):
+        f.write_bytes(b"x")
+    with pytest.raises(errors.PackError, match="Two files for scene 1: Scene 1.jpg and Scenes/Scene 1.mp4"):
+        pack.scene_files(tmp_path)

@@ -9,6 +9,7 @@ KEVIN = ("Music by Kevin MacLeod (incompetech.com)\n"
          "http://creativecommons.org/licenses/by/4.0/\n")
 # not needed for the "Soft ..." effects: `ytvc sounds` makes those itself
 SFX_CREDIT = "Sound effects: BigSoundBank.com (CC0), myinstants.com"
+YOUTUBE = "YouTube"               # everything the editor needs when uploading
 CREDITS_FILE = "Music Credits (paste in YouTube description).txt"
 
 

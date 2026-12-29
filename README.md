@@ -41,7 +41,7 @@
   - a mix that is checked: nothing distorts, and the music can be heard under the voice,
   - a stop on slow scenes for stories with `"pace": "fast"`,
   - pacing warnings: scenes held over 10 s, fewer than 3 scenes in the first 15 s, the same movement 3 times in a row,
-  - `vN.changes.txt`, music credits, captions (`Captions/<title> vN.srt`) and a YouTube description
+  - `vN.changes.txt`, captions (`Captions/<title> vN.srt`), and in `YouTube/` the music credits and a description
     with chapter timestamps,
   - with `--placeholders`, numbered cards for scenes that have no picture yet.
 - **`ytvc short`**: vertical 1080x1920 Shorts cut from the long video by phrase, as their own timelines
@@ -58,7 +58,7 @@ Tested by rebuilding *The Wrong Turn That Started WWI*: all 83 cuts within 0.3 s
 ```bash
 brew install ffmpeg whisper-cpp
 python3 -m venv .venv && .venv/bin/pip install -e '.[dev,voice,anim,ai]'
-.venv/bin/pytest            # 996 tests
+.venv/bin/pytest            # 998 tests
 ```
 
 The Inter font downloads into `fonts/` on the first build, the Kokoro voice model (~340 MB) into
@@ -102,7 +102,7 @@ story.json, else `catalog.json`, else the file's own tags; an unknown artist is 
    Changing the voice, speed or text later makes a new take (`Chapter 1 - take 2.wav`); old takes stay untouched.
 4. `ytvc draft "<folder>"`: `story.json` + `Shot list.txt`; Claude adds labels, sounds and music.
 5. Animated video: Claude gives scenes an `"anim"` entry ([Animated scenes](#animated-scenes)), checks
-   `ytvc animate --preview` (stills in `Pack Media/Animation previews/`), then `ytvc animate` writes `Scene N.mp4`.
+   `ytvc animate --preview` (stills in `Pack Media/Animation previews/`), then `ytvc animate` writes `Scenes/Scene N.mp4`.
 6. AI pictures: Claude gives scenes an `"ai"` prompt ([AI pictures](#ai-pictures)), then `ytvc imagine "<folder>"`.
    Own pictures: `ytvc build --placeholders "<folder>"` reviews the timing before they exist; save them as
    `Scene 1.jpg` ... in the folder.
@@ -247,7 +247,7 @@ Any animated scene can jump to other angles, and be tested before it is rendered
 - Two texts for `"pops"` (bold style) talk to the viewer: `{"kind": "key", "text": "Nothing", "at": "nothing", "move": "slam"}` (also `drop`, `shake`,
   `whisper`) and `{"kind": "ask", "text": "What would you do?", "options": ["Stay inside", "Open the door"]}`, with a bar that runs out in 4 s.
 
-Add `"anim"` to a scene in story.json and `ytvc animate "<folder>"` renders it to `Scene N.mp4` (1920x1080, 30 fps),
+Add `"anim"` to a scene in story.json and `ytvc animate "<folder>"` renders it to `Scenes/Scene N.mp4` (1920x1080, 30 fps),
 exactly as long as the scene's slot. A scene that already has a file is skipped, never replaced
 (give the scene a new number to redo it). `--preview` writes stills instead, `--only 4 7` limits the scenes.
 
@@ -449,9 +449,9 @@ def sinking(c, t, dur, at):
   finished portrait clip with `title` and captions (the spoken word in gold) burned in: animated scenes are drawn
   natively for the tall frame (sky above, ground below); pictures and videos sit the full width over a blurred
   copy of themselves. Captions break at the punctuation of `script.md` when the story has one.
-  Its files go in `Shorts/<title> Short N vK/`; a description with `#Shorts` and credits is written beside the XML.
+  Its files go in `Shorts/<title> Short N vK/`; a description with `#Shorts` and credits is written in `YouTube/`.
   A Short can be up to 180 s (a warning above 60 s); every scene in it needs its picture or animation.
-- `ytvc thumbnail "<folder>"` writes `Thumbnails/<title> thumbnail vN A/B/C.jpg`: A big icon on a blue burst,
+- `ytvc thumbnail "<folder>"` writes `YouTube/Thumbnails/<title> thumbnail vN A/B/C.jpg`: A big icon on a blue burst,
   B the surprised character with an arrow to the icon, C a glowing icon on dark. `text` defaults to the title,
   `highlight` (yellow words) to its last word, `icon` to the first icon of the animations, `mood` to surprised.
   Each run makes a new set N, earlier sets stay.
@@ -466,7 +466,7 @@ def sinking(c, t, dur, at):
 ]
 ```
 
-- `ytvc imagine "<folder>"` (`--only 3 4`) makes `Scene N.jpg` (1920x1080) for every scene with `"ai"`, on this Mac,
+- `ytvc imagine "<folder>"` (`--only 3 4`) makes `Scenes/Scene N.jpg` (1920x1080) for every scene with `"ai"`, on this Mac,
   free: [FLUX.1 schnell](https://huggingface.co/black-forest-labs/FLUX.1-schnell) (Apache-2.0, fine for YouTube),
   4-bit copy, 9.6 GB downloaded once into `~/.cache/huggingface` (a stopped download resumes:
   `.venv/bin/hf download dhairyashil/FLUX.1-schnell-mflux-4bit`).

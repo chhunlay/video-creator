@@ -11,6 +11,7 @@ from . import media
 from .errors import PackError
 
 PACK = "Pack Media"
+SCENES = "Scenes"
 REFERENCE_WORDS = ("reference", "sheet", "cover")
 
 
@@ -68,14 +69,19 @@ def majority_size(sizes):
 
 
 def scene_files(folder):
-    """Map scene number -> original file in the story folder (pictures and mp4s, references skipped)."""
-    found = {}
-    for f in sorted(Path(folder).iterdir()):
+    """
+    Map scene number -> original picture or video, references skipped.
+
+    ytvc writes scenes to "Scenes/". Packs saved by the editor and older stories have them in the story folder itself.
+    """
+    folder, found = Path(folder), {}
+    own = folder / SCENES
+    for f in sorted(folder.iterdir()) + (sorted(own.iterdir()) if own.is_dir() else []):
         n = scene_number(f.name)
         if n is None or f.suffix.lower() not in media.STILL_EXT | {".mp4", ".mov"}:
             continue
         if n in found:
-            raise PackError(f"Two files for scene {n}: {found[n].name} and {f.name}")
+            raise PackError(f"Two files for scene {n}: {found[n].relative_to(folder)} and {f.relative_to(folder)}")
         found[n] = f
     return found
 

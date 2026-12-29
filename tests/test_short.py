@@ -93,7 +93,7 @@ def test_build_short_cuts_the_long_video_into_a_vertical_timeline(short_folder):
         assert sum(1 for px in band if min(px) > 230) > 500
     frame.unlink()
     assert (folder / "Bank Test Short 1 v1.changes.txt").read_text().startswith("- First cut:")
-    assert "#Shorts" in (folder / "Bank Test Short 1 v1 description.txt").read_text()
+    assert "#Shorts" in (folder / "YouTube" / "Bank Test Short 1 v1 description.txt").read_text()
     before = xml.read_bytes()
     xml2, _ = short.build_short(folder, 1, lib, log=lambda *a: None)
     assert xml2.name == "Bank Test Short 1 v2.xml" and xml.read_bytes() == before

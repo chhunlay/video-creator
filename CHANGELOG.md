@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.36.0 - 2026-12-30
+
+### Changed
+- A story folder stays tidy: scene videos and AI pictures are written to `Scenes/`, and the description, music credits and thumbnails to
+  `YouTube/`. Scenes in the story folder itself still work, so older stories and packs from the editor need no change.
+
 ## 0.35.0 - 2026-12-29
 
 ### Added
