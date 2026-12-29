@@ -1,0 +1,27 @@
+{
+  "name": "Calm and funny",
+  "about": "A true story about one person, told slowly with a straight face: long set-up, short punch, jokes in the speech bubbles.",
+  "example": "24. The Boy Who Did the Math",
+  "voice": "am_michael",
+  "speed": 0.9,
+  "story": {"style": "bold", "pace": "free", "key_words": false, "chapter_gap": 0, "end_hold": 3.0},
+  "music": ["Wholesome", "Ascending the Vale", "Unanswered Questions", "Healing"],
+  "writing": [
+    "5 to 8 minutes, about 6 chapters, about 155 words a minute.",
+    "Open on one odd, true moment in this person's life and keep one answer back until the last chapter.",
+    "A long sentence builds the picture, then a very short one hits.",
+    "Dry jokes in a serious voice, about one every 20 to 30 seconds; never explain them.",
+    "Exact, odd, true details with numbers; check them and list the sources.",
+    "\"But\" turns the story; every chapter ends on a threat or a promise.",
+    "Talk to the viewer only two or three times. The end returns to the first scene.",
+    "Not again and again: \"this wasn't just X, it was Y\"."
+  ],
+  "pictures": [
+    "A new film shot about every 4 seconds, up to 8 for a quiet moment.",
+    "The hero has colours, the crowd is grey.",
+    "Speech bubbles tell a second joke that the voice does not say.",
+    "Mix in split screens, maps, graphs, stamps and words that type themselves on plain white.",
+    "Other people speak in their own voices: 1 or 2 short lines a chapter at most.",
+    "Copy the helpers from Animation/jeff_kit.py of the example."
+  ]
+}
