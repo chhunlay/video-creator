@@ -65,18 +65,19 @@ def probe(path):
     )
 
 
-def loudness(path):
+def loudness(path, seconds=None):
     """
     How loud an audio file is (EBU R128).
 
     Parameters:
     path (str | Path): The audio file.
+    seconds (float): Only listen to the first part.
 
     Returns:
     tuple[float, float] | None: Loudness in LUFS and true peak in dB, or None when the file is silent.
     """
     need("ffmpeg")
-    r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(path), "-map", "0:a:0", "-af",
+    r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", *(["-t", f"{seconds:.3f}"] if seconds else []), "-i", str(path), "-map", "0:a:0", "-af",
                         "ebur128=peak=true:framelog=quiet", "-f", "null", "-"], capture_output=True, text=True)
     level = re.search(r"\bI:\s+(-?[\d.]+|-inf) LUFS", r.stderr)
     peak = re.search(r"Peak:\s+(-?[\d.]+|-inf) dBFS", r.stderr)
