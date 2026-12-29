@@ -1,10 +1,10 @@
-"""The `ytvc` command: check, listen, voice, draft, animate, imagine, review, build, short, thumbnail, feedback."""
+"""The `ytvc` command: check, listen, script, voice, rough, draft, animate, imagine, review, build, short, thumbnail, feedback."""
 import argparse
 import sys
 import webbrowser
 from pathlib import Path
 
-from . import __version__, build, draft, feedback, imagine, pack, review, short, story, transcript, voice
+from . import __version__, attention, build, draft, feedback, imagine, pack, review, short, story, transcript, voice
 from .errors import PackError
 
 
@@ -40,6 +40,26 @@ def cmd_voice(args):
     print(f"Voiceover ready ({len(made)} chapter(s) made). Next: ytvc draft" if made else "Nothing to do.")
 
 
+def cmd_script(args):
+    seconds, warnings = attention.report(args.folder)
+    print(f"About {int(seconds // 60)}:{int(seconds % 60):02d} long. "
+          + (f"{len(warnings)} place(s) where viewers may leave:" if warnings else "Nothing stands out. Next: ytvc rough"))
+    for w in warnings:
+        print(f"  ! {w}")
+
+
+def cmd_rough(args):
+    try:
+        from . import rough
+    except ImportError:
+        raise PackError("The rough version needs pycairo: run  .venv/bin/pip install -e \".[anim]\"") from None
+    cmd_script(args)
+    voice.make(args.folder)
+    xml, cards = rough.make(args.folder)
+    print(f"Done: {xml.name} ({cards} sketches)")
+    print("In Premiere: Claude Updater -> Load latest. Watch it once without stopping: where you get bored, the story needs work.")
+
+
 def cmd_draft(args):
     draft.draft(args.folder)
     print("Next: edit story.json (labels, sounds, music), then ytvc build --placeholders")
@@ -50,7 +70,10 @@ def cmd_animate(args):
         from .anim import render
     except ImportError:
         raise PackError("Animation needs pycairo: run  .venv/bin/pip install -e \".[anim]\"") from None
-    written, skipped = render.animate(args.folder, preview=args.preview, only=set(args.only) or None)
+    written, skipped = render.animate(args.folder, preview=args.preview, only=set(args.only) or None, test=args.test, slow=args.slow)
+    if args.test:
+        print("Every frame can be drawn.")
+        return
     if args.preview:
         print(f"{len(written)} preview(s) in \"{pack.PACK}/{render.PREVIEWS}\"")
         return
@@ -76,7 +99,7 @@ def cmd_review(args):
 
 
 def cmd_build(args):
-    xml, warnings = build.build(args.folder, args.library, placeholders=args.placeholders)
+    xml, warnings = build.build(args.folder, args.library, placeholders=args.placeholders, slow=args.slow)
     print(f"Done: {xml.name}")
     print("In Premiere: Claude Updater -> tick the new version -> Load latest.")
     for w in warnings:
@@ -123,6 +146,8 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name, fn, help_ in (("check", cmd_check, "copy and fix the pack, make a contact sheet"),
                             ("listen", cmd_listen, "transcribe the chapter voiceovers"),
+                            ("script", cmd_script, "find the places in script.md where viewers may leave"),
+                            ("rough", cmd_rough, "voice and simple sketches, to judge the story before drawing it"),
                             ("voice", cmd_voice, "speak script.md with the free voice and transcribe it"),
                             ("draft", cmd_draft, "write a first story.json and shot list"),
                             ("animate", cmd_animate, "draw the scenes that have an \"anim\" entry"),
@@ -147,8 +172,11 @@ def main(argv=None):
         if name == "imagine":
             p.add_argument("--only", type=int, nargs="*", default=[], help="scene numbers to do")
         if name == "animate":
+            p.add_argument("--test", action="store_true", help="only try every frame, write nothing")
             p.add_argument("--preview", action="store_true", help="still previews instead of videos")
             p.add_argument("--only", type=int, nargs="*", default=[], help="scene numbers to do")
+        if name in ("animate", "build"):
+            p.add_argument("--slow", action="store_true", help="allow scenes too long for \"pace\": \"fast\"")
         if name == "short":
             p.add_argument("--library", type=Path, default=build.DEFAULT_LIBRARY)
             p.add_argument("--only", type=int, nargs="*", default=[], help="short numbers to build")

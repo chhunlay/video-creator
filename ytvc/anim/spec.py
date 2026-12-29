@@ -18,9 +18,10 @@ PLACES = ("home", "street", "shop", "office", "countryside", "ocean", "seabed", 
 TIMES = ("day", "sunset", "night")
 SKY_TIMES = ("aurora", "dark", "frozen", "dim")      # northern lights; no Sun and no Moon; the same under snow; a Sun behind ash
 SKY_PLACES = ("home", "street", "countryside", "ocean", "bedroom", "ice", "oldcity", "valley")      # where those can be seen
-POPS = {"day": ("text",), "number": ("value",), "word": ("text",), "name": ("text",)}      # kind -> what it needs
+POPS = {"day": ("text",), "number": ("value",), "word": ("text",), "name": ("text",), "key": ("text",), "ask": ("text",)}      # kind -> what it needs
 POP_KEYS = {"day": {"text", "sub"}, "number": {"value", "prefix", "suffix", "sub", "side"}, "word": {"text", "sub", "side"},
-            "name": {"text", "sub"}}
+            "name": {"text", "sub"}, "key": {"text", "side", "move"}, "ask": {"text", "options"}}
+KEY_MOVES = ("slam", "drop", "shake", "whisper")      # how a key word reacts
 MOODS = ("happy", "sad", "think", "surprised", "angry")
 FACE_MOODS = MOODS + ("calm", "worried", "asleep")               # from the front there is room for more
 FACE_SHOTS = ("bust", "eyes", "bed", "burst", "car")
@@ -202,6 +203,10 @@ def _pops(items, where):
         if not all(isinstance(p.get(k, ""), str) for k in ("sub", "prefix", "suffix", "at")):
             raise PackError(f"{at}: sub, prefix, suffix and at must be words in quotes.")
         _one_of(p.get("side", "right"), ("left", "right", "center"), "side", at)
+        _one_of(p.get("move", "slam"), KEY_MOVES, "move", at)
+        choices = p.get("options", ["Yes", "No"])
+        if not isinstance(choices, list) or len(choices) != 2 or not all(isinstance(x, str) and x.strip() for x in choices):
+            raise PackError(f"{at}: \"options\" must be two answers, like [\"Stay\", \"Open the door\"].")
 
 
 def _one_of(value, allowed, what, where):
@@ -329,6 +334,17 @@ def _story(spec, where):
             raise PackError(f"{where}: somebody in a close view can't walk.")
 
 
+def _cuts(cuts, where):
+    """Checks "cuts", the jumps to another angle inside a scene."""
+    if not isinstance(cuts, list) or not cuts:
+        raise PackError(f"{where}: \"cuts\" must be a list of [words or seconds, zoom, x, y].")
+    for cut in cuts:
+        if (not isinstance(cut, list) or len(cut) != 4 or any(isinstance(v, bool) for v in cut)
+                or not (isinstance(cut[0], (int, float)) and cut[0] > 0 or isinstance(cut[0], str) and cut[0].strip())
+                or not all(isinstance(v, (int, float)) for v in cut[1:]) or not 1 <= cut[1] <= 4):
+            raise PackError(f"{where}: a cut is [words or seconds, zoom from 1 to 4, x, y], not {cut}.")
+
+
 def _film(spec, where):
     """Checks a "film": the name of a script in the story folder, the shot in it, and how the camera moves."""
     file = spec["file"]
@@ -368,12 +384,14 @@ def validate(spec, where, style="classic"):
     for k in need:
         if k not in spec:
             raise PackError(f"{where}: a \"{kind}\" animation needs \"{k}\".")
-    extra = set(spec) - set(need) - set(opt) - {"type", "pops"}
+    extra = set(spec) - set(need) - set(opt) - {"type", "pops", "cuts"}
     if extra:
         raise PackError(f"{where}: \"{kind}\" doesn't use {', '.join(sorted(extra))}.")
     if style != "bold" and (kind in BOLD_ONLY or "who" in spec):
         what = f"a \"{kind}\" animation" if kind in BOLD_ONLY else "\"who\""
         raise PackError(f"{where}: {what} needs \"style\": \"bold\" at the top of story.json.")
+    if "cuts" in spec:
+        _cuts(spec["cuts"], where)
     if "pops" in spec:
         if style != "bold":
             raise PackError(f"{where}: \"pops\" needs \"style\": \"bold\" at the top of story.json.")

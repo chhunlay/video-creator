@@ -12,6 +12,7 @@ ZOOM = 1.08
 PAN = 0.025
 VOICE_LUFS, VOICE_PEAK = -16.0, -1.0     # voice target, and the true peak it may never pass
 MAX_GAIN_DB = 11.9                       # Premiere's level parameter stops at 3.98 (+12 dB)
+MUSIC_UNDER = 14.0                       # dB between the voice and music with "level": "auto"
 MIN_PAUSE = 18                           # 0.6 s: shorter pauses don't move the music
 HUSHED = 0.05                            # what is left of the music in a hush
 RISE, FALL = 15, 9                       # frames the music takes to come up after, and go down before, the voice
@@ -51,6 +52,34 @@ def measure_voice(files):
     """voice_gains() for the chapter files ({number: path}), measured side by side."""
     with ThreadPoolExecutor(4) as pool:
         return voice_gains(dict(zip(files, pool.map(media.loudness, files.values()))))
+
+
+def set_levels(story, layout, find, voice_lufs):
+    """
+    Gives every music entry with "level": "auto" the level that puts it MUSIC_UNDER the voice.
+
+    Only the part of the track that will play is measured: a slow beginning is often much quieter than the rest.
+
+    Parameters:
+    story (Story): Changed in place.
+    layout (Layout): Placed timeline.
+    find (callable): track name -> (Path, frames).
+    voice_lufs (float | None): Loudness of the voice on the timeline, None when it is silent.
+    """
+    for m in story.music:
+        if m.level != "auto":
+            continue
+        path, length = find(m.track)
+        plays = layout.chapter_end[max(m.chapters)] - layout.chapter_start[min(m.chapters)]
+        heard = media.loudness(path, min(length, plays) / media.FPS)
+        gain = VOICE_LUFS if voice_lufs is None else voice_lufs
+        m.level = round(min(3.9 / 10 ** (m.lift / 20), 10 ** ((gain - MUSIC_UNDER - heard[0]) / 20)), 4) if heard else 0.0
+
+
+def voice_level(files, gains):
+    """How loud the voice is on the timeline in LUFS, or None when every chapter is silent."""
+    heard = [m[0] + 20 * math.log10(gains[n]) for n, f in files.items() if (m := media.loudness(f))]
+    return sum(heard) / len(heard) if heard else None
 
 
 def speech(layout, transcripts):
@@ -177,11 +206,12 @@ def music_clips(story, layout, find, talk=(), transcripts=None):
 
 
 def sfx_clips(layout, find):
-    """Sound effects on their words; `dur` trims a long sound with a short fade at the cut."""
+    """Sound effects on their words; `dur`, or the end of the video, trims a long sound with a short fade at the cut."""
     clips = []
     for p in layout.sfx:
         path, length = find(p.item.name)
         end = min(p.end, p.start + length) if p.end else p.start + length
+        end = max(p.start + 1, min(end, layout.total))
         c = Clip(p.item.name, path, p.start, end, level=p.item.level)
         if end - p.start < length:
             c.level_keys = [(0, p.item.level), (max(0, end - p.start - SFX_TAIL), p.item.level),

@@ -99,6 +99,11 @@ def look(c, z, x, y):
     c.translate(-x, -y)
 
 
+def angle(spec, t):
+    """The cut (seconds, zoom, x, y) whose angle is on the screen at t, or None before the first."""
+    return next((cut for cut in reversed(spec.get("_cuts", ())) if t >= cut[0]), None)
+
+
 def play(c, t, dur, at, draw, plan=None, enter=None, leave=None, seed=0):
     """
     Draws a shot through the moving camera.

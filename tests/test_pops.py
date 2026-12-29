@@ -154,3 +154,27 @@ def test_a_wrong_close_up_is_refused(extra, message):
 def test_a_long_number_stays_clear_of_the_picture_beside_it():
     x0, _, x1, _ = changed([dict(NUMBER, value=88888, suffix="", sub="years")], 2.4)
     assert x0 > 1050 and x1 < W - 90
+
+
+# ---- words that react, and questions to the viewer
+def test_key_words_and_questions_can_be_drawn_at_every_moment():
+    import cairo
+    from ytvc.anim import pops
+    items = [{"kind": "key", "text": "Nothing.", "move": m} for m in ("slam", "drop", "shake", "whisper")] + [
+        {"kind": "ask", "text": "Would you open the door?", "options": ["Stay inside", "Open it"]}, {"kind": "ask", "text": "Who knocks?"}]
+    surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, 192, 108)
+    c = cairo.Context(surf)
+    c.scale(.1, .1)
+    for item in items:
+        for f in range(int(pops.HOLD[item["kind"]] * 30) + 2):
+            pops.draw(c, f / 30, [item], [0.0])
+    surf.flush()
+    assert any(bytes(surf.get_data()))
+
+
+@pytest.mark.parametrize("pop, message", (({"kind": "ask", "text": "Go?", "options": ["Yes"]}, "two answers"), ({"kind": "key", "text": "x", "move": "fly"}, "move"),
+                                          ({"kind": "ask"}, "text")))
+def test_wrong_questions_and_key_words_are_explained(pop, message):
+    from ytvc.anim import spec
+    with pytest.raises(PackError, match=message):
+        spec.validate({"type": "alone", "who": "man", "pops": [pop]}, "Scene 1", "bold")

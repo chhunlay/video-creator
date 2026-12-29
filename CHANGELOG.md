@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.31.0 - 2026-12-29
+
+### Added
+- `ytvc script`: finds the places in `script.md` where viewers may leave: no hook, nobody to care about, long explaining, no questions to the
+  viewer, long sentences, too much story after the big moment.
+- `ytvc rough`: the voice over simple sketches that change about every three seconds, as a Premiere timeline, to judge a story before drawing it.
+- Marks in `script.md`: `[pause 2.5]`, `[show: ...]`, `[big moment]`, `*key word*`, and `Name: words` in that character's own voice (`voices:`).
+- `"pace": "fast"`: `ytvc animate` and `ytvc build` stop when a picture stays over 6 s, or over 4 s on average. `"hold": true` allows one scene,
+  `--slow` allows all. Stories without `"pace"` only get the warnings, as before.
+- `"cuts"` jump to other angles inside any animated scene.
+- `"key_words": true`: the marked words jump on the screen when they are spoken. New texts `key` and `ask` (a question to the viewer with two answers
+  and a bar that runs out).
+- `ytvc animate` first draws every frame small and names every scene that fails; `--test` does only that. It also notes `at("...")` phrases that
+  probably mean a later time.
+- `"level": "auto"` for music, and `"caption_fixes"` for words the transcript writes wrong.
+- Shared drawings for films: `kit` (speech bubbles, reactions, papers, doors), `office` (Nora and Ugh) and `medieval` (you, Agata, the town).
+
+### Changed
+- `ytvc build` listens to its own mix: it turns all levels down together before anything distorts, and warns when the music is too loud or can't be heard.
+- `ytvc draft` starts new stories with `"pace": "fast"`, gives long sentences more pictures, and joins sentences shorter than a second.
+
+### Fixed
+- Sounds no longer run past the end of the video.
+- `ytvc draft` could write two scenes that start in the same pause, which the build refused.
+
 ## 0.30.0 - 2026-12-28
 
 ### Added
