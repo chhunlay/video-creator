@@ -30,6 +30,7 @@ def test_imagine_makes_full_hd_pictures_with_style_and_seed(ai_folder):
     eng = FakeEngine()
     written, skipped = imagine.imagine(ai_folder, eng, log=lambda *a: None)
     assert [f.name for f in written] == ["Scene 1.jpg", "Scene 2.jpg"] and skipped == []
+    assert {f.parent for f in written} == {ai_folder / "Scenes"}
     assert eng.calls == [("A goldsmith's shop. oil painting", 1), ("A busy market. oil painting", 42)]
     assert Image.open(written[0]).size == (1920, 1080)
     log = (ai_folder / "Pack Media" / "AI pictures.txt").read_text()

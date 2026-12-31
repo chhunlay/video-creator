@@ -4,7 +4,7 @@ import shutil
 from collections import defaultdict
 from pathlib import Path
 
-from . import audio, gfx, media, outputs, pacing, story as story_mod, transcript, xmeml
+from . import audio, gfx, media, mix, outputs, pacing, story as story_mod, transcript, xmeml
 from .errors import PackError
 from .pack import PACK, safe_name, voice_file
 from .timeline import layout as make_layout
@@ -115,7 +115,7 @@ def make_placeholder(pack_dir, p, text, fonts, warnings):
     return f
 
 
-def build(folder, library=DEFAULT_LIBRARY, log=print, placeholders=False):
+def build(folder, library=DEFAULT_LIBRARY, log=print, placeholders=False, slow=False):
     """
     Builds the next version of the timeline and its files; never overwrites an earlier version.
 
@@ -124,6 +124,7 @@ def build(folder, library=DEFAULT_LIBRARY, log=print, placeholders=False):
     library (Path): Shared Music/SFX library.
     log (callable): Progress output.
     placeholders (bool): Use a numbered placeholder card for a scene that has no picture yet.
+    slow (bool): Allow scenes that are too long for the story's "pace".
 
     Returns:
     tuple[Path, list[str]]: The new XML and warnings for the editor.
@@ -135,6 +136,7 @@ def build(folder, library=DEFAULT_LIBRARY, log=print, placeholders=False):
     st = story_mod.load(folder / "story.json")
     files, ch_frames, transcripts = load_chapters(folder, [c.n for c in st.chapters])
     lay = make_layout(st, transcripts, ch_frames)
+    pacing.require(st, lay, transcripts, slow)
     warnings = []
     fill_artists(st, pack_dir, library, warnings)
 
@@ -163,7 +165,7 @@ def build(folder, library=DEFAULT_LIBRARY, log=print, placeholders=False):
             if gap:
                 warnings.append(gap)
         scenes.append(clip)
-    warnings += pacing.check(lay, stills)
+    warnings += pacing.check(lay, stills, transcripts)
 
     gfx_dir = folder / f"GFX v{n}"
     by_type = defaultdict(list)
@@ -182,9 +184,15 @@ def build(folder, library=DEFAULT_LIBRARY, log=print, placeholders=False):
     gains = audio.measure_voice(files)
     voice = [xmeml.Clip(f"Chapter {c}", files[c], lay.chapter_start[c], lay.chapter_end[c], level=gains[c])
              for c in sorted(files)]
-    music = audio.music_clips(st, lay, lambda name: find_asset(pack_dir, library, "Music", name),
-                              audio.speech(lay, transcripts), transcripts)
+    talk = audio.speech(lay, transcripts)
+
+    def track(name):
+        return find_asset(pack_dir, library, "Music", name)
+    if any(m.level == "auto" for m in st.music):
+        audio.set_levels(st, lay, track, audio.voice_level(files, gains))
+    music = audio.music_clips(st, lay, track, talk, transcripts)
     sfx = audio.sfx_clips(lay, lambda name: find_asset(pack_dir, library, "SFX", name))
+    warnings += mix.balance(voice, [c for lane in music for c in lane], sfx, lay, talk)
 
     video_tracks = [scenes] + [lane for g in ("date", "name", "special", "end") for lane in audio.lanes(by_type[g])]
     audio_tracks = [voice] + [lane for lane in music if lane] + audio.lanes(sfx)
@@ -193,9 +201,11 @@ def build(folder, library=DEFAULT_LIBRARY, log=print, placeholders=False):
     (folder / f"{seq}.changes.txt").write_text(outputs.changes_txt(st.changes))
     used = list(dict.fromkeys((m.track, m.artist) for m in st.music))
     credit = outputs.credits(used, any(not fx.name.startswith("Soft ") for fx in st.sfx))
-    (folder / outputs.CREDITS_FILE).write_text(credit)
-    (folder / f"{seq} description.txt").write_text(outputs.description(st, lay, credit))
+    youtube = folder / outputs.YOUTUBE
+    youtube.mkdir(exist_ok=True)
+    (youtube / outputs.CREDITS_FILE).write_text(credit)
+    (youtube / f"{seq} description.txt").write_text(outputs.description(st, lay, credit))
     caps = folder / "Captions"
     caps.mkdir(exist_ok=True)
-    (caps / f"{seq}.srt").write_text(outputs.srt(transcripts, lay.chapter_start))
+    (caps / f"{seq}.srt").write_text(outputs.srt(transcripts, lay.chapter_start, fixes=st.caption_fixes))
     return xml, warnings

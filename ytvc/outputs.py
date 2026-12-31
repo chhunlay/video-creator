@@ -9,6 +9,7 @@ KEVIN = ("Music by Kevin MacLeod (incompetech.com)\n"
          "http://creativecommons.org/licenses/by/4.0/\n")
 # not needed for the "Soft ..." effects: `ytvc sounds` makes those itself
 SFX_CREDIT = "Sound effects: BigSoundBank.com (CC0), myinstants.com"
+YOUTUBE = "YouTube"               # everything the editor needs when uploading
 CREDITS_FILE = "Music Credits (paste in YouTube description).txt"
 
 
@@ -31,7 +32,14 @@ def _stamp(sec):
     return f"{h:02d}:{m:02d}:{s:02d},{ms:03d}"
 
 
-def srt(transcripts, chapter_start, max_words=4):
+def _fixed(chunk, fixes):
+    text = " ".join(w.text for w in chunk)
+    for wrong, right in fixes.items():
+        text = re.sub(rf"(?<!\w){re.escape(wrong)}(?!\w)", lambda _: right, text)
+    return text
+
+
+def srt(transcripts, chapter_start, max_words=4, fixes={}):
     """
     Captions in 2–4 word chunks, breaking after punctuation, shifted from chapter time to timeline time.
 
@@ -39,6 +47,7 @@ def srt(transcripts, chapter_start, max_words=4):
     transcripts (dict[int, tuple[list[Word], list]]): Words per chapter.
     chapter_start (dict[int, int]): Chapter start frames on the timeline.
     max_words (int): Longest caption chunk.
+    fixes (dict[str, str]): Words the transcript writes wrong -> how they must be written.
 
     Returns:
     str: The .srt text.
@@ -50,10 +59,10 @@ def srt(transcripts, chapter_start, max_words=4):
         for w in transcripts[ch][0]:
             chunk.append(w)
             if len(chunk) == max_words or (len(chunk) >= 2 and w.text[-1:] in ".,?!;:"):
-                cues.append((chunk[0].start + off, chunk[-1].end + off, " ".join(x.text for x in chunk)))
+                cues.append((chunk[0].start + off, chunk[-1].end + off, _fixed(chunk, fixes)))
                 chunk = []
         if chunk:
-            cues.append((chunk[0].start + off, chunk[-1].end + off, " ".join(x.text for x in chunk)))
+            cues.append((chunk[0].start + off, chunk[-1].end + off, _fixed(chunk, fixes)))
     out = []
     for i, (a, b, text) in enumerate(cues, 1):
         if i < len(cues):

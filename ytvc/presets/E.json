@@ -1,0 +1,32 @@
+{
+  "name": "Ink Explainer",
+  "about": "How something works, told as a ride: a small guide shrinks down and travels through the machine. Ink outlines, dark rooms, one glowing light.",
+  "example": "25. What Happens When You Tap Your Card (30 second sample)",
+  "voice": "am_michael",
+  "speed": 0.92,
+  "story": {"style": "bold", "pace": "fast", "key_words": false, "chapter_gap": 0, "end_hold": 2.4},
+  "music": ["Unanswered Questions", "Lightless Dawn", "Echoes of Time v2"],
+  "writing": [
+    "8 to 12 minutes, about 150 words a minute, 6 to 9 chapters.",
+    "First 25 seconds: say what the thing is, one surprising number, then three questions the viewer has about it.",
+    "Then \"we're going to shrink down\": follow one small everyday thing (a tap, a message, a suitcase) through the whole system, from start to end.",
+    "Short sentences: about 7 words, and every third one 4 words or less. Lists become one word each: \"Beep. Wall. Street. Bank.\"",
+    "Explain every hard word at once with something from daily life, and use no more than one new word at a time.",
+    "A dry joke every 20 to 30 seconds, often one short line in another voice, such as Computer = bm_george 0.9.",
+    "Every chapter ends on the next problem. The last chapter brings the answer back to the person who asked.",
+    "Every number and fact is true: check it and list the sources."
+  ],
+  "pictures": [
+    "Start the film with from ytvc.anim.ink import * and draw with its helpers: shape, block, ball, someone, penny, talks, writes, wall, dark, corners, bolt.",
+    "A new film shot about every 3 seconds.",
+    "Penny the coin is the guide: seen in most scenes, riding the thing that travels.",
+    "Mix day and night: about half of the pictures bright and flat (bright), and dark ones with one glowing light for night, machines and danger: draw the scene, then dark(...), then corners(...), and the bubbles last so they stay white.",
+    "The hero in colour, everybody else grey (nobody_). Use gather when a crowd closes around somebody.",
+    "Turn people: view=\"left\" or \"right\" when they talk to each other or look at a thing, \"back\" for people in front. A big head looking at something counts as one view, not every shot from the front.",
+    "Lists of two to four things: split screens that slide in on each word (panels), once or twice a chapter.",
+    "Thoughts in a cloud with a picture (thought), facts on paper with a highlighter (marker), journeys as a dashed line on a map (route).",
+    "A white or black page where one or two lines type themselves (page) at a turn in the story, about once every 30 seconds.",
+    "White bubbles with a second joke, away from faces and signs.",
+    "A small sound for what is seen (a door, a switch, paper), quiet music, and a hush before the best joke."
+  ]
+}

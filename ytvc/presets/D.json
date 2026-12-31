@@ -1,0 +1,28 @@
+{
+  "name": "Animated Documentary",
+  "about": "A true story as a funny animated documentary, with the best of A, B and C: a fast opening (B), a calm and funny story about people (A), and one wide, beautiful moment in every chapter (C).",
+  "example": "24. The Boy Who Did the Math",
+  "voice": "am_michael",
+  "speed": 0.93,
+  "story": {"style": "bold", "pace": "free", "key_words": false, "chapter_gap": 0, "end_hold": 3.0},
+  "music": ["Wholesome", "Ascending the Vale", "Lightless Dawn", "Unanswered Questions", "Echoes of Time v2", "Healing"],
+  "writing": [
+    "About 11 minutes: never under 11, not over 12, 7 to 9 chapters. Fill it with true events, never with empty words; check the length after ytvc voice.",
+    "Opening, 20 to 30 seconds, from B: the crazy thing happens in the first sentence, short sentences, then a question left open until the last chapter.",
+    "Say the opening faster in the same voice: write voices: Hook = am_michael 1.2 at the top and start those lines with Hook:",
+    "The story, from A: one real person, long set-up and short punch, a dry joke every 20 to 30 seconds, exact true details.",
+    "The big idea, from C: one question larger than the person, and every big number compared with something from daily life.",
+    "Once in every chapter, slow down for the big idea or a feeling: one or two quiet sentences and a [pause 1].",
+    "\"But\" turns the story; every chapter ends on a threat or a promise.",
+    "Talk to the viewer three to five times. The last chapter answers the opening and returns to its first scene.",
+    "List the sources of the facts."
+  ],
+  "pictures": [
+    "Opening: a new film shot about every 2 seconds, big signs and stamps, things with faces.",
+    "Story: a new film shot about every 4 seconds, the hero in colours and the crowd grey, a second joke in the speech bubbles.",
+    "Once in every chapter: one wide shot of 8 to 12 seconds with \"hold\": true, a moving camera, coloured light and depth, no jokes and no text.",
+    "The music nearly stops (hush) at that moment and once before the ending.",
+    "Never two wide shots in a row, and never more than about 40 seconds at the same rhythm.",
+    "Copy helpers from Animation/jeff_kit.py (24), Animation/eiffel.py (23, sample) and Animation/dive_kit.py (16)."
+  ]
+}

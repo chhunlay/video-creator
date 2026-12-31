@@ -4,13 +4,14 @@ import re
 from difflib import SequenceMatcher
 from pathlib import Path
 
-from . import media, script as script_mod, transcript
+from . import media, pacing, presets, script as script_mod, transcript
 from .errors import PackError
 from .pack import PACK, voice_file
-from .timeline import find_phrase
+from .timeline import cut_time, find_phrase
 
 START_WORDS = 4
 CHAPTER_GAP = 1.0
+SHORTEST = 1.0                # seconds a picture needs to be seen
 END_HOLD = 4                  # seconds after the voice; no end screen unless story.json adds one
 
 
@@ -86,13 +87,33 @@ def scene_phrase(words, first, after):
     raise PackError(f"Could not find a unique phrase for the sentence at {words[first].start:.1f}s.")
 
 
+def _apart(words, silences, parts, stop):
+    """The parts of a sentence without the ones whose cut would snap to the same pause as the cut beside it."""
+    end = cut_time(words, stop, silences) if stop < len(words) else words[-1].end
+    out = parts[:1]
+    for i in parts[1:]:
+        t = cut_time(words, i, silences)
+        if t - cut_time(words, out[-1], silences) >= SHORTEST and end - t >= SHORTEST:
+            out.append(i)
+    return out
+
+
+def _spaced(placed, words, silences):
+    """The placed sentences, without one that starts less than SHORTEST after the sentence before it; it joins that scene."""
+    out = placed[:1]
+    for k, i in placed[1:]:
+        if cut_time(words, i, silences) - (cut_time(words, out[-1][1], silences) if out[-1][1] else 0) >= SHORTEST:
+            out.append((k, i))
+    return out
+
+
 def _clock(sec):
     return f"{int(sec // 60)}:{int(sec % 60):02d}"
 
 
 def draft(folder, log=print):
     """
-    Writes story.json (one scene per sentence and the chapter titles, no end screen) and "Shot list.txt".
+    Writes story.json (one scene per sentence, more for a long one, and the chapter titles, no end screen) and "Shot list.txt".
 
     Parameters:
     folder (Path): The story folder with script.md and transcribed chapter voiceovers.
@@ -109,6 +130,8 @@ def draft(folder, log=print):
     if out.exists():
         raise PackError("story.json already exists: delete or rename it first if you want a fresh draft.")
     sc = script_mod.parse(folder / "script.md")
+    look = presets.get(sc.preset).story if sc.preset else {}
+    gap = look.get("chapter_gap", CHAPTER_GAP)
     pack_dir = folder / PACK
     scenes, shots, n, t0 = [], [], 0, 0.0
     for ch in sc.chapters:
@@ -116,9 +139,9 @@ def draft(folder, log=print):
         audio = voice_file(pack_dir, ch.n)
         if not audio or not tj.exists():
             raise PackError(f"Chapter {ch.n}: no voiceover or transcript yet (run `ytvc voice`).")
-        words, _ = transcript.load(tj)
+        words, silences = transcript.load(tj)
         texts = script_sentences(ch)
-        placed = align(texts, words)
+        placed = _spaced(align(texts, words), words, silences)
         after = 0
         for j, (k, first) in enumerate(placed):
             n += 1
@@ -128,20 +151,30 @@ def draft(folder, log=print):
                 phrase = scene_phrase(words, first, after)
                 after = first + 1
             scenes.append({"scene": n, "chapter": ch.n, "from": phrase})
+            stop = placed[j + 1][1] if j + 1 < len(placed) else len(words)
+            parts = _apart(words, silences, pacing.split(words, first, stop, pacing.FAST_AVERAGE), stop)
             upto = placed[j + 1][0] if j + 1 < len(placed) else len(texts)
             text = " ".join(texts[k:upto])
             shots.append(f"Scene {n:03d}  (ch.{ch.n}, {_clock(t0 + words[first].start)})  {text}")
-        t0 += media.probe(audio)["frames"] / media.FPS + CHAPTER_GAP
+            for a, b in zip(parts[1:], parts[2:] + [stop]):          # a long sentence gets a new picture on the way
+                n += 1
+                scenes.append({"scene": n, "chapter": ch.n, "from": scene_phrase(words, a, after)})
+                after = a + 1
+                shots.append(f"Scene {n:03d}  (ch.{ch.n}, {_clock(t0 + words[a].start)})  ... {' '.join(w.text for w in words[a:b])}")
+        t0 += media.probe(audio)["frames"] / media.FPS + gap
     story = {
         "title": sc.title,
         "chapters": [{"n": ch.n, "title": ch.title} for ch in sc.chapters],
-        "chapter_gap": CHAPTER_GAP,
+        "pace": "fast",
+        **({"style": "bold", "key_words": True} if any(ch.keys for ch in sc.chapters) else {}),
+        "chapter_gap": gap,
         "end_hold": END_HOLD,
+        **look,
         "scenes": scenes,
         "labels": [],
         "sfx": [],
         "music": [],
-        "changes": [f"First cut: {n} scenes, one per sentence"],
+        "changes": [f"First cut: {n} scenes, a new picture at least every few seconds"],
     }
     out.write_text(json.dumps(story, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     (folder / "Shot list.txt").write_text(

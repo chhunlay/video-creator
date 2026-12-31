@@ -298,8 +298,10 @@ def build_short(folder, k, library=DEFAULT_LIBRARY, log=print):
             pool.close()
         over.unlink(missing_ok=True)
 
-    voice = [xmeml.Clip(f"Chapter {sh.chapter}", files[sh.chapter], 0, total, frames(a),
-                        level=audio.measure_voice(files)[sh.chapter])]
+    gains = audio.measure_voice(files)
+    voice = [xmeml.Clip(f"Chapter {sh.chapter}", files[sh.chapter], 0, total, frames(a), level=gains[sh.chapter])]
+    if any(m.level == "auto" for m in st.music):
+        audio.set_levels(st, lay, lambda name: find_asset(pack_dir, library, "Music", name), audio.voice_level(files, gains))
     talk = [(max(s, A) - A, min(e, B) - A) for s, e in audio.speech(lay, transcripts) if s < B and e > A]
     music, used = [], []
     if sh.music:
@@ -327,5 +329,7 @@ def build_short(folder, k, library=DEFAULT_LIBRARY, log=print):
     desc = f"{sh.title}\n\n#Shorts\n"
     if used or sfx:
         desc += "\n" + outputs.credits([(m.track, m.artist) for m in used], bool(sfx))
-    (folder / f"{seq} description.txt").write_text(desc)
+    youtube = folder / outputs.YOUTUBE
+    youtube.mkdir(exist_ok=True)
+    (youtube / f"{seq} description.txt").write_text(desc)
     return xml, warnings

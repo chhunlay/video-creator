@@ -49,8 +49,17 @@ def test_repeated_opening_is_fine_because_the_build_searches_after_the_previous_
 def test_phrase_grows_when_it_also_occurs_inside_the_previous_sentence(tmp_path):
     folder = make_folder(tmp_path, {1: "Look at the sea and the wind and the sea and the wind. The sea and the wind rose."})
     d = json.loads(draft.draft(folder, log=lambda *a: None).read_text())
-    assert d["scenes"][1]["from"] == "The sea and the wind rose."
-    assert placed(folder) == [0, timeline.frames(6.5)]
+    assert d["scenes"][-1]["from"] == "The sea and the wind rose."
+    assert placed(folder)[-1] == timeline.frames(6.5)
+
+
+def test_a_long_sentence_gets_more_than_one_picture_so_the_draft_is_not_too_slow(tmp_path):
+    folder = make_folder(tmp_path, {1: "You take the blanket from the bed, and you open the big door, and you walk out. You *knock*."})
+    d = json.loads(draft.draft(folder, log=lambda *a: None).read_text())
+    assert [s["from"] for s in d["scenes"]][:3] == ["start", "and you open the", "and you walk out."]
+    assert d["pace"] == "fast" and d["key_words"] is True and d["style"] == "bold"
+    starts = placed(folder)
+    assert max(b - a for a, b in zip(starts, starts[1:])) <= 4.5 * 30
 
 
 def placed(folder):
@@ -80,3 +89,14 @@ def test_draft_uses_script_sentences_when_the_transcript_has_no_punctuation(tmp_
     assert [s["from"] for s in d["scenes"]] == ["start", "second part here third", "third part now"]
     shots = (folder / "Shot list.txt").read_text().splitlines()
     assert shots[3] == "Scene 002  (ch.1, 0:02)  Second part here."
+
+
+def test_two_cuts_never_land_in_the_same_pause():
+    words = [Word("You", 0, .4), Word("wait,", .4, .8), Word("and", 4.0, 4.3), Word("then", 4.4, 4.8), Word("run.", 4.9, 5.2), Word("Now.", 9.0, 9.4)]
+    assert draft._apart(words, [(.9, 3.9)], [0, 2, 3], 5) == [0, 2]
+    assert draft._apart(words, [(5.3, 8.9)], [0, 4], 5) == [0, 4]
+
+
+def test_a_very_short_sentence_joins_the_one_before_it():
+    words = [Word("Hi.", 0, .3), Word("Two", 3, 3.2), Word("knocks.", 3.2, 3.6), Word("Still", 3.65, 3.9), Word("here.", 3.9, 4.3)]
+    assert draft._spaced([(0, 0), (1, 1), (2, 3)], words, [(.4, 2.95)]) == [(0, 0), (1, 1)]

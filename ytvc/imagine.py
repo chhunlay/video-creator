@@ -6,7 +6,7 @@ from PIL import Image
 
 from . import story as story_mod
 from .errors import PackError
-from .pack import PACK, scene_files
+from .pack import PACK, SCENES, scene_files
 
 MODEL = "dhairyashil/FLUX.1-schnell-mflux-4bit"    # Apache-2.0 copy of FLUX.1 schnell, no account needed (9.6 GB)
 BASE_MODEL = "schnell"
@@ -69,7 +69,7 @@ def finish(im):
 
 def imagine(folder, engine=None, only=None, log=print):
     """
-    Makes the AI pictures of a story: "Scene N.jpg" in the story folder for every scene with "ai".
+    Makes the AI pictures of a story: "Scenes/Scene N.jpg" for every scene with "ai".
 
     A scene that already has a file is skipped, never replaced (Premiere may be using it). Every picture made is
     noted in "Pack Media/AI pictures.txt" with its seed and prompt, so it can be made again exactly.
@@ -91,6 +91,7 @@ def imagine(folder, engine=None, only=None, log=print):
     engine = engine or FluxEngine()
     existing = scene_files(folder)
     (folder / PACK).mkdir(exist_ok=True)
+    (folder / SCENES).mkdir(exist_ok=True)
     record = folder / PACK / LOG
     written, skipped = [], []
     for i, sc in enumerate(todo, 1):
@@ -99,7 +100,7 @@ def imagine(folder, engine=None, only=None, log=print):
             continue
         prompt, seed = prompt_for(sc.ai, st.ai_style), seed_for(sc.ai, sc.scene)
         log(f"Scene {sc.scene} ({i}/{len(todo)}): drawing...")
-        out = folder / f"Scene {sc.scene}.jpg"
+        out = folder / SCENES / f"Scene {sc.scene}.jpg"
         finish(engine.draw(prompt, seed)).save(out, quality=92)
         with open(record, "a") as fh:
             fh.write(f"{datetime.now():%Y-%m-%d %H:%M}  Scene {sc.scene}  seed {seed}\n  {prompt}\n")

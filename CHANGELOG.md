@@ -1,5 +1,84 @@
 # Changelog
 
+## 0.36.0 - 2026-12-30
+
+### Changed
+- A story folder stays tidy: scene videos and AI pictures are written to `Scenes/`, and the description, music credits and thumbnails to
+  `YouTube/`. Scenes in the story folder itself still work, so older stories and packs from the editor need no change.
+
+## 0.35.0 - 2026-12-29
+
+### Added
+- Ink look: people seen from the side and from behind, a grey crowd that closes around the hero (`gather`), split screens that slide in (`panels`), typed pages
+  (`page`), thought clouds with a picture (`thought`), a highlighter (`marker`), dashed routes on maps (`route`) and bright backgrounds (`bright`).
+
+### Changed
+- Preset E mixes day and night pictures and asks for these new views.
+
+## 0.34.1 - 2026-12-29
+
+### Fixed
+- Preset E shows its own example of a one-word list.
+
+## 0.34.0 - 2026-12-29
+
+### Added
+- Preset E, Ink Explainer: how something works, told as a ride with a small guide.
+- `ytvc/anim/ink.py`, the ink look for films: black outlines, one curved shadow, handwriting, speech bubbles, Penny the coin, and dark rooms with one
+  glowing light. It uses the Patrick Hand font, which comes with ytvc (SIL Open Font License).
+
+## 0.33.3 - 2026-12-29
+
+### Changed
+- Preset D is now called Animated Documentary (it was "best of all"); the letter and its rules stay the same.
+
+## 0.33.2 - 2026-12-29
+
+### Changed
+- Preset D makes videos of 11 to 12 minutes.
+
+## 0.33.1 - 2026-12-29
+
+### Changed
+- Preset D makes videos of at least 11 minutes.
+
+## 0.33.0 - 2026-12-29
+
+### Added
+- Preset D, best of all: the fast opening of B, the calm and funny story of A, and one wide, quiet moment of C in every chapter.
+
+## 0.32.0 - 2026-12-29
+
+### Added
+- Presets: `preset: A` in `script.md` brings a whole way of making videos: voice, speed, look, music that fits, and rules for writing and drawing.
+  A is calm and funny, B fast and punchy, C a big explainer. Your own `voice:` and `speed:` still win.
+- `ytvc presets` lists them, `ytvc presets A` explains one.
+
+## 0.31.0 - 2026-12-29
+
+### Added
+- `ytvc script`: finds the places in `script.md` where viewers may leave: no hook, nobody to care about, long explaining, no questions to the
+  viewer, long sentences, too much story after the big moment.
+- `ytvc rough`: the voice over simple sketches that change about every three seconds, as a Premiere timeline, to judge a story before drawing it.
+- Marks in `script.md`: `[pause 2.5]`, `[show: ...]`, `[big moment]`, `*key word*`, and `Name: words` in that character's own voice (`voices:`).
+- `"pace": "fast"`: `ytvc animate` and `ytvc build` stop when a picture stays over 6 s, or over 4 s on average. `"hold": true` allows one scene,
+  `--slow` allows all. Stories without `"pace"` only get the warnings, as before.
+- `"cuts"` jump to other angles inside any animated scene.
+- `"key_words": true`: the marked words jump on the screen when they are spoken. New texts `key` and `ask` (a question to the viewer with two answers
+  and a bar that runs out).
+- `ytvc animate` first draws every frame small and names every scene that fails; `--test` does only that. It also notes `at("...")` phrases that
+  probably mean a later time.
+- `"level": "auto"` for music, and `"caption_fixes"` for words the transcript writes wrong.
+- Shared drawings for films: `kit` (speech bubbles, reactions, papers, doors), `office` (Nora and Ugh) and `medieval` (you, Agata, the town).
+
+### Changed
+- `ytvc build` listens to its own mix: it turns all levels down together before anything distorts, and warns when the music is too loud or can't be heard.
+- `ytvc draft` starts new stories with `"pace": "fast"`, gives long sentences more pictures, and joins sentences shorter than a second.
+
+### Fixed
+- Sounds no longer run past the end of the video.
+- `ytvc draft` could write two scenes that start in the same pause, which the build refused.
+
 ## 0.30.0 - 2026-12-28
 
 ### Added

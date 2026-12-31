@@ -1,4 +1,4 @@
-"""`ytvc animate`: renders every story.json scene that has an "anim" entry to "Scene N.mp4", timed to the voice."""
+"""`ytvc animate`: renders every story.json scene that has an "anim" entry to "Scenes/Scene N.mp4", timed to the voice."""
 import subprocess
 from multiprocessing import Pool
 from pathlib import Path
@@ -6,20 +6,22 @@ from pathlib import Path
 import cairo
 from PIL import Image
 
-from .. import story as story_mod
+from .. import pacing, script as script_mod, story as story_mod
 from ..build import load_chapters
 from ..errors import PackError
-from ..pack import PACK, scene_files
+from ..pack import PACK, SCENES as SCENES_DIR, scene_files
+from ..pacing import cut_times
 from ..timeline import _matches, frames, layout
 from . import spec as spec_mod
 from . import draw as d
-from . import bold, film, maps, pops
+from . import bold, film, maps, move, pops
 from .draw import FPS, H, W
 from .scenes import SCENES, bg_kind, is_bold
 
 TAIL = 0.4            # extra seconds so a clip never ends before its slot on the timeline
 FIRST, SPREAD = 0.3, 0.55   # parts without "at": the first appears at 0.3 s, the rest spread over 55% of the scene
 PREVIEWS = "Animation previews"
+TRIAL = 6             # rehearsal frames are this many times smaller
 
 PW, PH = 1080, 1920           # portrait Shorts
 P_SCALE = PW / W              # the 16:9 scene is drawn the full width of the Short, nothing cut off
@@ -60,6 +62,8 @@ def reveals(spec, start, end, words, chapter_start, where):
     dur = (end - start) / FPS
 
     def spoken(part):
+        if "_frame" in part:                                         # a key word from the script, already found
+            return (part["_frame"] - start) / FPS
         if not part.get("at"):
             return None
         hits = [chapter_start + frames(words[k].start) for k in _matches(words, part["at"])]
@@ -100,6 +104,9 @@ def _scene(c, t, dur, spec, rev, zoom):
     c.translate(W / 2, H / 2)
     c.scale(zoom, zoom)
     c.translate(-W / 2, -H / 2)
+    cut = move.angle(spec, t)
+    if cut and spec["type"] != "film":                               # a film's own camera does it, see film.film
+        move.look(c, cut[1] * (1 + .02 * (t - cut[0])), *cut[2:])
     SCENES[spec["type"]](c, t, dur, spec, rev[:n])
     c.restore()
     pops.draw(c, t, spec.get("pops", []), rev[n:])
@@ -112,7 +119,62 @@ def _push(spec, t, dur):
 
 def ready(spec, folder, words, start, chapter_start):
     """The entry as the drawing workers need it: a film scene gets its script and its spoken words."""
+    if spec.get("cuts"):
+        spec = dict(spec, _cuts=tuple((t, *cut[1:]) for t, cut in zip(cut_times(spec, words, start, chapter_start), spec["cuts"])))
     return film.prepare(spec, folder, words, start, chapter_start, FPS) if spec["type"] == "film" else spec
+
+
+def key_words(spec, keys, start, end):
+    """
+    The entry with the script's *key words* added as texts that react when they are spoken.
+
+    Only for scenes without texts of their own, so nothing on the screen fights for attention.
+
+    Parameters:
+    spec (dict): The scene's "anim" entry.
+    keys (list[tuple[str, int]]): Words and the frame each is spoken at, from pacing.key_frames().
+    start (int): Scene start on the timeline, in frames.
+    end (int): Scene end, in frames.
+    """
+    if spec.get("pops") or spec.get("_style") != "bold":
+        return spec
+    inside = [(s, f) for s, f in keys if start <= f < end]
+    return dict(spec, pops=[{"kind": "key", "text": s, "move": spec_mod.KEY_MOVES[f % 3], "_frame": f} for s, f in inside]) if inside else spec
+
+
+def _try(job):
+    """Draws one frame very small and only says what went wrong, if anything."""
+    number, (spec, dur, rev, t) = job
+    surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, W // TRIAL, H // TRIAL)
+    c = cairo.Context(surf)
+    c.scale(1 / TRIAL, 1 / TRIAL)
+    try:
+        _scene(c, t, dur, spec, rev, _push(spec, t, dur))
+        surf.flush()
+    except Exception as e:                                           # whatever a story's own script does wrong
+        return number, t, f"{type(e).__name__}: {e}" if not isinstance(e, PackError) else str(e)
+    return None
+
+
+def rehearse(pool, scenes):
+    """
+    Draws every frame of every scene small, so that a mistake shows now and not after an hour of rendering.
+
+    Parameters:
+    pool (Pool): Drawing workers.
+    scenes (list[tuple[int, dict, float, list]]): Scene number, entry from ready(), seconds and reveals.
+
+    Raises:
+    PackError: Naming each scene that fails, when, and why.
+    """
+    jobs = [(n, (spec, dur, rev, f / FPS)) for n, spec, dur, rev in scenes for f in range(round((dur + TAIL) * FPS))]
+    bad = {}
+    for hit in pool.imap(_try, jobs, chunksize=16):
+        if hit:
+            bad.setdefault(hit[0], []).append(hit[1:])
+    if bad:
+        raise PackError("Some frames can't be drawn:\n" + "\n".join(
+            f"  Scene {n} at {hits[0][0]:.2f} s ({len(hits)} frame(s)): {hits[0][1]}" for n, hits in bad.items()))
 
 
 def draw_frame(job):
@@ -235,11 +297,11 @@ def render_preview(pool, spec, dur, rev, out):
     sheet.save(out, quality=88)
 
 
-def animate(folder, preview=False, only=None, log=print):
+def animate(folder, preview=False, only=None, log=print, test=False, slow=False):
     """
     Renders the animated scenes of a story.
 
-    Videos go in the story folder as "Scene N.mp4" (then `ytvc check` takes them in like any scene). A scene that
+    Videos are written as "Scenes/Scene N.mp4" (then `ytvc check` takes them in like any scene). A scene that
     already has a file is skipped, never replaced: Premiere may be using it.
 
     Parameters:
@@ -247,6 +309,8 @@ def animate(folder, preview=False, only=None, log=print):
     preview (bool): Write still previews to "Pack Media/Animation previews" instead of videos.
     only (set[int] | None): Scene numbers to do; None does all animated scenes.
     log (callable): Progress output.
+    test (bool): Only draw every frame once, small, and write nothing.
+    slow (bool): Allow scenes that are too long for the story's "pace".
 
     Returns:
     tuple[list[Path], list[int]]: Files written, and scene numbers skipped because a file already exists.
@@ -258,28 +322,39 @@ def animate(folder, preview=False, only=None, log=print):
         raise PackError("No scene has an \"anim\" entry" + (f" among {sorted(only)}" if only else "") + ".")
     _, ch_frames, transcripts = load_chapters(folder, [c.n for c in st.chapters])
     lay = layout(st, transcripts, ch_frames)
+    if not preview:
+        pacing.require(st, lay, transcripts, slow)
     placed = {p.item.scene: p for p in lay.scenes}
+    keys = pacing.key_frames(script_mod.parse(folder / "script.md"), lay, transcripts, log) if st.key_words else []
     existing = scene_files(folder)
     out_dir = folder / PACK / PREVIEWS
     written, skipped = [], []
+    jobs = []
+    for sc in todo:
+        if not preview and not test and sc.scene in existing:
+            skipped.append(sc.scene)
+            continue
+        p, words, first = placed[sc.scene], transcripts[sc.chapter][0], lay.chapter_start[sc.chapter]
+        anim = key_words(sc.anim, keys, p.start, p.end)
+        dur, rev = (p.end - p.start) / FPS, reveals(anim, p.start, p.end, words, first, f"Scene {sc.scene}")
+        spec = ready(anim, folder, words, p.start, first)
+        if spec["type"] == "film":
+            for note in film.repeated(spec, dur):
+                log(f"  ! Scene {sc.scene}: {note}")
+        jobs.append((sc.scene, spec, dur, rev))
     with Pool() as pool:
-        for sc in todo:
-            p = placed[sc.scene]
-            dur = (p.end - p.start) / FPS
-            rev = reveals(sc.anim, p.start, p.end, transcripts[sc.chapter][0], lay.chapter_start[sc.chapter],
-                          f"Scene {sc.scene}")
-            spec = ready(sc.anim, folder, transcripts[sc.chapter][0], p.start, lay.chapter_start[sc.chapter])
+        if not preview and jobs:
+            log(f"Testing every frame of {len(jobs)} scene(s)...")
+            rehearse(pool, jobs)
+        for n, spec, dur, rev in [] if test else jobs:
             if preview:
                 out_dir.mkdir(parents=True, exist_ok=True)
-                out = out_dir / f"Scene {sc.scene:03d}.jpg"
+                out = out_dir / f"Scene {n:03d}.jpg"
                 render_preview(pool, spec, dur, rev, out)
             else:
-                if sc.scene in existing:
-                    skipped.append(sc.scene)
-                    continue
-                out = folder / f"Scene {sc.scene}.mp4"
-                log(f"Scene {sc.scene}: {sc.anim['type']}, {dur:.1f} s")
+                out = folder / SCENES_DIR / f"Scene {n}.mp4"
+                out.parent.mkdir(exist_ok=True)
+                log(f"Scene {n}: {spec['type']}, {dur:.1f} s")
                 render_video(pool, spec, dur, rev, out)
             written.append(out)
     return written, skipped
-

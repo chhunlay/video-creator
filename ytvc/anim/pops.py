@@ -1,9 +1,11 @@
 """Short texts over a bold scene when their words are spoken: a day ribbon, a number, a word, a name tag."""
+import math
+
 from . import draw as d
 from . import parts
 from .cast import fill, rgb
 
-HOLD = {"day": 3.6, "number": 3.0, "word": 2.4, "name": 3.8}     # seconds on screen, less if another text follows
+HOLD = {"day": 3.6, "number": 3.0, "word": 2.4, "name": 3.8, "key": 1.3, "ask": 4.0}     # seconds on screen, less if another text follows
 OPEN, OUT = .3, .25                                             # opening at the start of HOLD, fading out at its end
 YELLOW, WHITE = "#ffd45c", "#ffffff"
 RIBBON, FOLD = "#b8305a", "#7d1d45"
@@ -52,9 +54,56 @@ def _number(c, item, since):
     _sub(c, item.get("sub"), x, y + size * .62 + 58 * k, int(80 * k), room, since)
 
 
+def _key(c, item, since):
+    """
+    One word that reacts while it is spoken: it slams onto the screen, drops and bounces, shakes, or appears letter by letter.
+    """
+    s, how = item["text"], item.get("move", "slam")
+    x, y, room, _ = SIDES[item["side"]] if item.get("side", "center") != "center" else (d.W / 2, 185, 1500, 1)     # above the heads
+    size = d.fit_size(s, 150, room, "ExtraBold")
+    scale, dy, turn, seen = 1.0, 0.0, -.03, len(s)
+    if how == "slam":
+        k = d.win(since, 0, .14)
+        scale = 2.1 - 1.1 * k * k + .07 * math.sin(since * 40) * math.exp(-since * 9) * (k >= 1)
+    elif how == "drop":
+        fall = since / .26
+        dy = -520 * (1 - fall * fall) if fall < 1 else -70 * abs(math.sin((since - .26) * 11)) * math.exp(-(since - .26) * 6)
+    elif how == "shake":
+        turn = .06 * math.sin(since * 46) * math.exp(-since * 2.2)
+    else:
+        size, turn, seen = size * .8, 0.0, 1 + int(since / .05)
+    c.save()
+    c.translate(x, y + dy)
+    c.rotate(turn)
+    c.scale(scale, scale)
+    left = -d.text_width(s, size, "ExtraBold") / 2
+    parts.big_text(c, s[:seen], left + d.text_width(s[:seen], size, "ExtraBold") / 2, 0, size,
+                   face=WHITE if how == "whisper" else YELLOW)
+    c.restore()
+
+
+def _ask(c, item, since):
+    """A question to the viewer with two answers and a bar that runs out: time to choose before the story goes on."""
+    s, options = item["text"], item.get("options", [])
+    tag(c, s, d.W / 2, 150, 78, 1500, since)
+    for i, answer in enumerate(options):
+        at = since - .35 - .25 * i
+        if at > 0:
+            tag(c, answer, d.W * (.27 + .46 * i), 860 - 10 * abs(math.sin(since * 3 + i * 1.6)), 72, 640, at, 26)
+    left = 1 - d.win(since, .6, HOLD["ask"] - .9)
+    c.rectangle(d.W / 2 - 330, 262, 660, 16)
+    fill(c, "#1b0a2e", .55)
+    c.rectangle(d.W / 2 - 330 * left, 262, 660 * left, 16)
+    fill(c, YELLOW)
+
+
 def _draw(c, item, since):
     kind, s, sub = item["kind"], item.get("text"), item.get("sub")
-    if kind == "number":
+    if kind == "key":
+        _key(c, item, since)
+    elif kind == "ask":
+        _ask(c, item, since)
+    elif kind == "number":
         _number(c, item, since)
     elif kind == "day":
         tag(c, s, d.W / 2, 100, 56, 1100, since, 34)

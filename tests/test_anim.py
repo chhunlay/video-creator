@@ -125,7 +125,7 @@ def anim_folder(tmp_path):
 
 def test_animate_writes_timed_scene_video_and_never_replaces_it(anim_folder):
     written, skipped = render.animate(anim_folder, log=lambda *a: None)
-    out = anim_folder / "Scene 2.mp4"
+    out = anim_folder / "Scenes" / "Scene 2.mp4"
     assert written == [out] and skipped == []
     info = media.probe(out)
     assert (info["width"], info["height"]) == (W, H)
@@ -139,7 +139,7 @@ def test_animate_preview_writes_stills_only(anim_folder):
     written, _ = render.animate(anim_folder, preview=True, log=lambda *a: None)
     assert [f.name for f in written] == ["Scene 002.jpg"]
     assert Image.open(written[0]).size == (W * 3 // 2, H // 2)
-    assert not (anim_folder / "Scene 2.mp4").exists()
+    assert not (anim_folder / "Scenes").exists()
 
 
 def test_animate_without_anim_scenes_says_so(anim_folder):
@@ -159,6 +159,7 @@ def test_untimed_parts_keep_their_order_around_timed_ones():
 def test_thumbnails_make_three_designs_and_keep_old_sets(anim_folder):
     from ytvc.anim import thumb
     first = thumb.make(anim_folder)
+    assert {f.parent for f in first} == {anim_folder / "YouTube" / "Thumbnails"}
     assert [f.name for f in first] == [f"Anim Test thumbnail v1 {x}.jpg" for x in "ABC"]
     for f in first:
         im = Image.open(f)

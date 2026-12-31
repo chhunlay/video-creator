@@ -1,5 +1,6 @@
 """Scenes drawn by the story's own script ("type": "film"): linked shots that move on the spoken words."""
 import importlib
+import re
 import sys
 from functools import lru_cache
 from pathlib import Path
@@ -76,10 +77,24 @@ def shot(path, name):
     return draw
 
 
+def repeated(spec, dur):
+    """Notes on phrases said more than once whose first time is far from this scene: the shot probably means a later one."""
+    said = " ".join(w for w, _ in spec["_words"])
+    at = Moment(spec["_words"], 0)
+    for phrase in move._phrases(shot(spec["_path"], spec["shot"])):
+        plain = normalize(phrase)
+        many = len(re.findall(rf"(?<!\S){re.escape(plain)}(?!\S)", said))
+        if many > 1 and not -.5 <= at(phrase) <= dur + .5:
+            yield f"\"{phrase}\" is said {many} times, and at() takes the first, which is not in this scene: add which time, at(\"{phrase}\", 2)."
+
+
 def film(c, t, dur, spec, _rev):
     light.reset()
+    cut = move.angle(spec, t)
     draw, at = shot(spec["_path"], spec["shot"]), Moment(spec["_words"], spec["_start"])
-    if spec.get("camera") is False:
+    if cut:                                                          # another angle: a slow push from where it cuts to
+        move.play(c, t, dur, at, draw, [(None, *cut[1:])], None, spec.get("leave"), round(spec["_start"]))
+    elif spec.get("camera") is False:
         draw(c, t, dur, at)
     else:
         move.play(c, t, dur, at, draw, spec.get("camera"), spec.get("enter"), spec.get("leave"), round(spec["_start"]))
