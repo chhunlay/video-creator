@@ -13,4 +13,4 @@ before eleven minutes had been drawn. The build warned about pacing, and the war
    A cut to another angle counts as a new picture. The limits (6 s, 4 s on average) come from two popular videos that cut every 2.4 and 3.3 s.
 4. *Test small, then render.* Every frame is drawn at a sixth of its size first. A scene that fails at one frame used to show after an hour.
 5. *Listen before Premiere does.* The mix is added up with numpy; when it would pass -1 dB, all levels go down by the same amount, so the balance stays.
-6. *Shared drawings live in the package* (`kit`, `office`, `medieval`). Finished stories keep their own copies, so they never change by themselves.
+6. *Shared drawings live in the package* (`kit`, `office`, `medieval`). Finished stories keep their own copies, so they never change by themselves. 
